@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "source_sha": "eb49486cd526440d4e67b315e940bd8d37ef1b02",
+  "reason": "Verify the Aqua-derived warm WordPress prefetch on the configured Marine Aqua production host",
+  "request_id": "20261218T060110Z-warm-prefetch-measure",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.com"
+  }
+}
