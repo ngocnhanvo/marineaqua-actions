@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/marineaqua-php
-          ref: 3622aa0c76b7a9d01737d91a2b28aab3f6c05a82
+          ref: 7b8f208c0fbc315d66a77ebe49d1ce6173f263c1
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: test-php
           persist-credentials: false
