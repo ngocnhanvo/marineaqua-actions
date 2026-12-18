@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_CHECKOUT_PROFILE"
+  },
+  "source_sha": "aaf0b1a6c697c489e9421134ae3edfacbc29d091",
+  "reason": "Release verified PHP cart parity only, without rebuilding Astro",
+  "request_id": "20261218T071639Z-marine-wp-cart-parity"
+}
