@@ -1,7 +1,7 @@
 {
-  "run_id": "50232099945",
-  "conclusion": "failure",
-  "actions_head_sha": "a868677b1d0410c7341d0a3beeed49fbc8bc9ce5",
-  "url": "https://github.com/ngocnhanvo/marineaqua-actions/actions/runs/50232099945",
+  "run_id": "50233754944",
+  "conclusion": "success",
+  "actions_head_sha": "4fb22f23502ea62d4021918779691c8c013c2b70",
+  "url": "https://github.com/ngocnhanvo/marineaqua-actions/actions/runs/50233754944",
   "workflow": "Marine Aqua Astro deployment (WordPress Build Website only)"
 }
