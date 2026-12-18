@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "source_sha": "79a6b4f996a349c3a6a800ec811f559181eb7fd6",
+  "reason": "Remove the measured 52 px cart synchronization layout shift",
+  "request_id": "20261218T073439Z-marine-cart-stability",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  }
+}
