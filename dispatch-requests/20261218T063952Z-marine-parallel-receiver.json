@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_RECEIVER"
+  },
+  "source_sha": "7b8f208c0fbc315d66a77ebe49d1ce6173f263c1",
+  "reason": "Install only the tested parallel Astro receiver on Marine Aqua WordPress",
+  "request_id": "20261218T063952Z-marine-parallel-receiver"
+}
