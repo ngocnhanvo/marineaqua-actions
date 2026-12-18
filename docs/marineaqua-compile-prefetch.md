@@ -17,7 +17,7 @@ MARINEAQUA_COMPILE_PREFETCH_ENABLED=false disables the port without changing
 cache data. Capture the START count and HITs along with compile seconds,
 product change count/cache source, upload and activation separately.
 
-Build requests must use the verified marine-aqua.com domain. The production
+Build requests must use the verified marine-aqua.vn domain. The production
 workflow still verifies this value against ENV_FILE and uses its existing
 signed target checks. No .io.vn fallback or TLS bypass is permitted. Do not
 copy Aqua's multi-chunk uploader into Marine's distinct release protocol

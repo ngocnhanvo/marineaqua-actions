@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 
 ACTIONS_REPO = "ngocnhanvo/marineaqua-actions"
 # Production origin from the Marine Aqua project configuration, not Aqua Thanh Xuân.
-FRONTEND_DOMAIN = "marine-aqua.com"
+FRONTEND_DOMAIN = "marine-aqua.vn"
 TARGETS = {
     "workflow_dispatch": {
         "workflow": "marineaqua-php-release.yml",

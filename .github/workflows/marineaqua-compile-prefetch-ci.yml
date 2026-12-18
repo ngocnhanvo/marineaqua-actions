@@ -50,7 +50,7 @@ jobs:
               m=re.match(r'^\s*(?:export\s+)?(WC_URL_CLIENT|WC_URL)\s*=\s*(.*)\s*$',line)
               if m:
                   data[m[1]]=m[2].strip().strip('"\'')
-          for key,expected in [('WC_URL_CLIENT','marine-aqua.com'), ('WC_URL','admin.marine-aqua.com')]:
+          for key,expected in [('WC_URL_CLIENT','marine-aqua.vn'), ('WC_URL','admin.marine-aqua.vn')]:
               try:
                   u=urlsplit(data.get(key,''))
                   valid=(u.scheme=='https' and u.hostname==expected and not u.username
