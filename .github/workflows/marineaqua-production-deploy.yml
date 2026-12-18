@@ -92,6 +92,8 @@ jobs:
           test ! -d source/src/pages/api/nckh
           test ! -d source/src/pages/api/auth/google
       - name: Verify signed staging destination and fetch reusable inventory concurrently
+        id: signed_preflight
+        background: true
         shell: bash
         timeout-minutes: 2
         run: |
@@ -119,37 +121,77 @@ jobs:
             echo "::error::Signed preflight or asset inventory failed; deployment stopped."
             exit 1
           fi
-      # GitHub-hosted runners are ephemeral: reuse downloaded packages
-      # keyed by the Astro production lockfile. Never cache node_modules or .env.
+      # Cache only exact-lock dependencies; never cache .env or built releases.
       - name: Set up pnpm 9 (without installing project dependencies)
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.9
           run_install: false
-      - name: Set up Node.js 24 with pnpm store cache
+      - name: Restore exact-lock node_modules
+        id: node_modules_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: source/node_modules
+          key: marineaqua-prod-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-pnpm9-${{ hashFiles('source/package.json', 'source/pnpm-lock.yaml') }}
+      - name: Set up Node.js 24 for exact dependency cache hit
+        if: steps.node_modules_cache.outputs.cache-hit == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Set up Node.js 24 with pnpm store fallback
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: pnpm
           cache-dependency-path: source/pnpm-lock.yaml
-      # Same production data cache model as Blue Sea: retain Astro's
-      # native .cache across fresh runners. No special Page/section filtering.
-      - name: Restore and update Astro cache
-        uses: actions/cache@v4
+      - name: Restore Astro cache read-only
+        id: astro_cache_restore
+        uses: actions/cache/restore@v4
         with:
           path: source/.cache
-          key: marineaqua-prod-dot-cache-v2-${{ runner.os }}-${{ github.run_id }}
+          key: marineaqua-prod-dot-cache-v3-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
+            marineaqua-prod-dot-cache-v3-${{ runner.os }}-
             marineaqua-prod-dot-cache-v2-${{ runner.os }}-
-      - name: Install locked Astro dependencies
+      - name: Fingerprint restored Astro cache
+        id: astro_cache_before
         shell: bash
         working-directory: source
-        timeout-minutes: 8
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import hashlib,time
+          from pathlib import Path
+          h=hashlib.sha256(); files=total=0
+          for p in sorted(Path('.cache').rglob('*')):
+              if p.is_file():
+                  rel=p.relative_to('.cache').as_posix().encode()
+                  content=p.read_bytes()
+                  h.update(len(rel).to_bytes(4,'big'));h.update(rel)
+                  h.update(len(content).to_bytes(8,'big'))
+                  h.update(hashlib.sha256(content).digest())
+                  files+=1;total+=len(content)
+          print('fingerprint='+h.hexdigest())
+          print('files='+str(files));print('bytes='+str(total))
+          PY
+      - name: Install dependencies only on exact-lock cache miss
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        shell: bash
+        working-directory: source
+        timeout-minutes: 12
         run: |
           set -euo pipefail
-          echo "::group::Install from frozen lockfile"
-          pnpm install --frozen-lockfile --prefer-offline
-          echo "::endgroup::"
+          timeout --signal=TERM --kill-after=15s 660s pnpm install --frozen-lockfile --prefer-offline
+      - name: Validate dependency tree
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test -x node_modules/.bin/astro
+          pnpm exec astro --version
+          echo "MARINEAQUA_NODE_MODULES_CACHE_HIT=${{ steps.node_modules_cache.outputs.cache-hit }}"
+      - name: Wait for signed staging preflight before Astro build
+        wait: signed_preflight
       - name: Build Astro Production (incremental WordPress data cache)
         shell: bash
         working-directory: source
@@ -161,6 +203,36 @@ jobs:
           pnpm run build-git
           echo "::endgroup::"
           echo "ASTRO_BUILD_COMPLETE=PASS"
+      - name: Fingerprint Astro cache after build
+        id: astro_cache_after
+        shell: bash
+        working-directory: source
+        env:
+          PRE_FINGERPRINT: ${{ steps.astro_cache_before.outputs.fingerprint }}
+          MATCHED_CACHE_KEY: ${{ steps.astro_cache_restore.outputs.cache-matched-key }}
+          CACHE_V3_PREFIX: marineaqua-prod-dot-cache-v3-${{ runner.os }}-
+        run: |
+          python3 - <<'PY'
+          import hashlib,os
+          from pathlib import Path
+          h=hashlib.sha256();files=total=0
+          for p in sorted(Path('.cache').rglob('*')):
+              if p.is_file():
+                  rel=p.relative_to('.cache').as_posix().encode()
+                  content=p.read_bytes()
+                  h.update(len(rel).to_bytes(4,'big'));h.update(rel)
+                  h.update(len(content).to_bytes(8,'big'))
+                  h.update(hashlib.sha256(content).digest())
+                  files+=1;total+=len(content)
+          fp=h.hexdigest()
+          unchanged=(fp==os.environ.get('PRE_FINGERPRINT'))
+          v3=os.environ.get('MATCHED_CACHE_KEY','').startswith(os.environ['CACHE_V3_PREFIX'])
+          required=not unchanged or not v3
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write('fingerprint='+fp+'\n')
+              out.write('save_required='+str(required).lower()+'\n')
+          print(f'MARINEAQUA_CACHE_AFTER files={files} bytes={total} unchanged={unchanged} save_required={required}')
+          PY
       - name: Verify generated Astro server and homepage
         shell: bash
         working-directory: source
@@ -313,3 +385,22 @@ jobs:
       - name: Verify provenance and activate staging bundle using signed PHP rollback
         shell: bash
         run: python3 actions-hub/scripts/marineaqua-remote-unzip.py unpack
+
+      - name: Save exact-lock node_modules after successful deploy
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: source/node_modules
+          key: marineaqua-prod-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-pnpm9-${{ hashFiles('source/package.json', 'source/pnpm-lock.yaml') }}
+      - name: Save Astro cache only when changed
+        if: steps.astro_cache_after.outputs.save_required == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: source/.cache
+          key: marineaqua-prod-dot-cache-v3-${{ runner.os }}-${{ steps.astro_cache_after.outputs.fingerprint }}
+      - name: Report warm-cache reuse
+        if: steps.astro_cache_after.outputs.save_required != 'true'
+        shell: bash
+        run: echo "MARINEAQUA_DOT_CACHE_SAVE=SKIPPED_UNCHANGED"
