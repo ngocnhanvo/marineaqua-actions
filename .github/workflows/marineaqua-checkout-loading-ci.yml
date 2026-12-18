@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/marineaqua-astro
-          ref: 1b1c27f2a1e5a0f09c52253c17ca4677a572ea7a
+          ref: 2a4344eae0bd9211f8b9730c406f5ff21036b278
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
       - uses: pnpm/action-setup@v4
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile
-          pnpm exec vitest run src/lib/storefrontCart.test.ts src/lib/checkoutClient.test.ts src/lib/checkoutRequest.test.ts src/lib/woocommerce/paymentMethods.test.ts src/lib/woocommerce/paymentMethodsCache.test.ts src/lib/wordpress/removeWooCartItem.test.ts
+          pnpm exec vitest run src/lib/storefrontCart.test.ts src/lib/checkoutClient.test.ts src/lib/checkoutRequest.test.ts src/lib/woocommerce/paymentMethods.test.ts src/lib/woocommerce/paymentMethodsCache.test.ts src/lib/wordpress/removeWooCartItem.test.ts src/lib/cartOperationQueue.test.ts src/lib/wordpress/cartPricing.test.ts
       - name: Precompile affected Astro templates
         run: |
           set -euo pipefail
