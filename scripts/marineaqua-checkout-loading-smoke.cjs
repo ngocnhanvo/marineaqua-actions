@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const origin='https://marine-aqua.vn', key='diagnostic_cart_only';
 const product={_id:123,item_key:'diagnostic_item_key',itemName:{vi:'Sản phẩm QA'},_name:'test',
-  quantity:{value:1},itemCurrency:{vi:'VND'},itemPriceCart:{vi:100000},totals:{subtotal:100000}};
+  quantity:{value:1},itemCurrency:{vi:'VND'},itemPriceCart:{vi:100000},totals:{subtotal:100000,subtotal_tax:0}};
 async function session(browser, viewport) {
  const ctx=await browser.newContext({serviceWorkers:'block', viewport});
  let cartCalls=0,gatewayCalls=0,orderRequests=0,removeCalls=0;
@@ -28,7 +28,7 @@ async function session(browser, viewport) {
    cartCalls++;
    assert.equal(url.searchParams.get('cart_key'),key);
    await cartGate;
-   return route.fulfill({json:{ok:true,data:{cart_key:key,items:[product],totals:{total:100000,subtotal:100000},coupons:[]}}});
+   return route.fulfill({json:{ok:true,data:{cart_key:key,items:[product],totals:{total:100000,subtotal:100000,subtotal_tax:0,total_tax:0,discount_total:0,discount_tax:0},coupons:[]}}});
   }
   if(url.origin===origin&&url.pathname==='/api/cart/payment-methods'){
    gatewayCalls++;

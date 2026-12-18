@@ -1,0 +1,48 @@
+name: Marine Aqua cart parity QA (NO REAL WRITES)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/marineaqua-cart-parity-browser.yml'
+      - 'scripts/marineaqua-cart-parity-totals.cjs'
+      - 'scripts/marineaqua-cart-parity-race.cjs'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Wait for the exact production source marker
+        env:
+          EXPECTED_MARINE_SOURCE: '2a4344eae0bd9211f8b9730c406f5ff21036b278'
+        run: |
+          node --input-type=module <<'JS'
+          for (let i=0;;i++) {
+            try {
+              const r=await fetch('https://marine-aqua.vn/marineaqua-staging-build.json', {
+                cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)
+              });
+              const d=await r.json();
+              if(r.ok&&d.commit===process.env.EXPECTED_MARINE_SOURCE&&d.target==='marine-aqua.vn') break;
+            } catch {}
+            if(i===29) throw new Error('Exact production marker unavailable');
+            await new Promise(r=>setTimeout(r,6000));
+          }
+          JS
+      - name: Install pinned Playwright driver only
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Verify displayed Woo line and cart amounts after plus, minus and remove
+        run: |
+          set -e
+          node scripts/marineaqua-cart-parity-totals.cjs
+          node scripts/marineaqua-cart-parity-race.cjs
