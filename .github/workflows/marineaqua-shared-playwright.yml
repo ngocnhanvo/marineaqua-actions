@@ -79,8 +79,8 @@ jobs:
                   raise SystemExit('Invalid site origin: '+label)
               result[label+'_url']='https://'+parsed.hostname
               result[label+'_host']=parsed.hostname
-          if result['wordpress_host']==result['frontend_host']:
-              raise SystemExit('WordPress/frontend origins must be isolated')
+          if (result['frontend_host'],result['wordpress_host']) != ('marine-aqua.vn','admin.marine-aqua.vn'):
+              raise SystemExit('Origins do not match Marine Aqua production')
           with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as out:
               for key,value in result.items():out.write(key+'='+value+'\n')
           print('MARINEAQUA_PLAYWRIGHT_ORIGINS=PASS; sourced_from=ENV_FILE; no credentials logged')
@@ -130,6 +130,7 @@ jobs:
       WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
 
   live-readonly-diagnostics:
+    needs: configured-origins
     name: Live public DNS, homepage and WordPress read-only diagnostics
     if: github.event_name == 'push' && github.repository == 'ngocnhanvo/marineaqua-actions'
     runs-on: ubuntu-latest
@@ -148,8 +149,8 @@ jobs:
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - name: Test public live domains and homepage (read only)
         env:
-          FRONTEND_URL: https://marine-aqua.io.vn
-          WORDPRESS_URL: https://admin.marine-aqua.io.vn
+          FRONTEND_URL: ${{ needs.configured-origins.outputs.frontend_url }}
+          WORDPRESS_URL: ${{ needs.configured-origins.outputs.wordpress_url }}
         run: node scripts/marineaqua-live-readonly.mjs
       - name: Preserve non-sensitive diagnostic evidence
         if: always()
@@ -161,6 +162,7 @@ jobs:
           if-no-files-found: warn
 
   cms-home-inventory:
+    needs: configured-origins
     name: Read WordPress Home Page and ESC Table inventory
     if: github.event_name == 'push' && github.repository == 'ngocnhanvo/marineaqua-actions'
     runs-on: ubuntu-latest
@@ -177,10 +179,10 @@ jobs:
           node-version: '24'
       - name: Install Playwright driver only
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
-      - name: Inspect public CMS and existing admin UI without saving
+      - name: Inspect public CMS endpoints without signing in
         env:
-          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
-          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          FRONTEND_URL: ${{ needs.configured-origins.outputs.frontend_url }}
+          WORDPRESS_URL: ${{ needs.configured-origins.outputs.wordpress_url }}
         run: node scripts/marineaqua-cms-inventory.mjs
       - name: Upload limited CMS inventory
         if: always()

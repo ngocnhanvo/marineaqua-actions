@@ -4,8 +4,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 
 const frontend = new URL(process.env.FRONTEND_URL || "");
 const wordpress = new URL(process.env.WORDPRESS_URL || "");
-if (frontend.origin !== "https://marine-aqua.io.vn" ||
-    wordpress.origin !== "https://admin.marine-aqua.io.vn") {
+if (frontend.origin !== "https://marine-aqua.vn" ||
+    wordpress.origin !== "https://admin.marine-aqua.vn") {
   throw new Error("MARINEAQUA_DIAGNOSTICS_REFUSED: unexpected origin");
 }
 
@@ -32,10 +32,16 @@ for (const [label, host] of [["frontend", frontend.hostname], ["wordpress", word
 }
 
 const browser = await chromium.launch({ headless: true });
+async function newReadOnlyPage(options) {
+  const page = await browser.newPage({ ...options, serviceWorkers: "block" });
+  await page.route("**/*", (route) => ["GET", "HEAD", "OPTIONS"].includes(route.request().method())
+    ? route.continue() : route.abort("blockedbyclient"));
+  return page;
+}
 try {
   for (const width of [1917, 1440, 768, 390]) {
     const height = width >= 1440 ? 1092 : 844;
-    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    const page = await newReadOnlyPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     const problems = [];
     page.on("pageerror", error => problems.push(error.name || "pageerror"));
     // Track real layout-shift entries before any page script runs.
@@ -291,7 +297,7 @@ try {
   // Verify deployed compact menu click hit-testing and visibility above the banner.
   summary.navResponsive = [];
   for (const width of [390, 768, 900, 1023, 1024, 1067, 1190, 1280, 1366, 1439, 1440, 1917]) {
-    const page = await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1});
+    const page = await newReadOnlyPage({viewport:{width,height:850},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       await page.waitForTimeout(600);
@@ -378,7 +384,7 @@ try {
   // Cross-check computed typography and the promotion's transparent surface.
   summary.desktopTypography = [];
   for (const width of [1024,1067,1200,1366,1440,1917]) {
-    const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:850},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       const value=await page.evaluate(()=>{
@@ -413,7 +419,7 @@ try {
   // Underline on the real text only (not the full clickable menu item).
   summary.desktopUnderline = [];
   for (const width of [1024,1067,1366,1440,1917]) {
-    const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:850},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       const button=page.locator("#desktop-menu [data-menu-trigger]:visible").first();
@@ -454,7 +460,7 @@ try {
   // and no layout shift on wide desktop, laptop and mobile.
   summary.headerFloating = [];
   for (const width of [1917,1440,1366,1190,1024,900,390]) {
-    const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:850},deviceScaleFactor:1});
     try{
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       await page.waitForTimeout(300);
@@ -545,7 +551,7 @@ try {
   // Header catalog chevron follows aria-expanded (down closed, up open).
   summary.catalogChevron = [];
   for (const width of [1024, 1440]) {
-    const page=await browser.newPage({viewport:{width,height:840},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:840},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       const button=page.locator("#header-navrow [data-header-catalog-trigger]:visible");
@@ -578,7 +584,7 @@ try {
   // and readable. This is independent of the lower light-blue navigation.
   summary.topHeaderSquare = [];
   for (const width of [1024, 1440, 1917]) {
-    const page=await browser.newPage({viewport:{width,height:840},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:840},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       const data=await page.evaluate(()=>{
@@ -619,7 +625,7 @@ try {
   // Square left edges and lightweight opening effects for catalog/nav submenus.
   summary.menuOpeningMotion = [];
   for (const width of [1024,1440,1917]) {
-    const page = await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1});
+    const page = await newReadOnlyPage({viewport:{width,height:850},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       const trigger=page.locator("#header-navrow [data-header-catalog-trigger]:visible").first();
@@ -659,7 +665,7 @@ try {
   // Nested WooCommerce category labels use regular weight; main categories remain bold.
   summary.categoryChildWeight=[];
   for (const width of [1024,1440]) {
-    const page=await browser.newPage({viewport:{width,height:800},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:800},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       await page.locator("#header-navrow [data-header-catalog-trigger]:visible").first().click();
@@ -684,7 +690,7 @@ try {
   // animation that respects prefers-reduced-motion.
   summary.saleSparkles=[];
   for (const width of [1024,1440,1917]) {
-    const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:850},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       const result=await page.locator("#desktop-menu [data-marine-sale]").first().evaluate(el=>{
@@ -717,7 +723,7 @@ try {
   // full-width and must not carry a permanently visible catalog sidebar.
   summary.categorySidebar = [];
   for (const width of [1917, 1440, 1200, 1024]) {
-    const page = await browser.newPage({viewport:{width,height:900},deviceScaleFactor:1});
+    const page = await newReadOnlyPage({viewport:{width,height:900},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       await page.waitForTimeout(500);
@@ -814,7 +820,7 @@ try {
   // inside the same scrollable popover at a stable viewport position.
   summary.categoryScrollAnchor = [];
   for (const width of [1024, 1440]) {
-    const page = await browser.newPage({viewport:{width,height:680},deviceScaleFactor:1});
+    const page = await newReadOnlyPage({viewport:{width,height:680},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       await page.locator("[data-header-catalog-trigger]:visible").first().click();
@@ -845,7 +851,7 @@ try {
   // Product category arrows and nested bullets must match the approved accordion.
   summary.categoryVisual = [];
   for (const width of [1024,1440]) {
-    const page=await browser.newPage({viewport:{width,height:820},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:820},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       await page.locator("[data-header-catalog-trigger]:visible").first().click();
@@ -893,7 +899,7 @@ try {
   // All WooCommerce category levels live in the single hamburger menu below 1024.
   summary.mobileCatalog = [];
   for (const width of [390, 768, 1023]) {
-    const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:1});
+    const page=await newReadOnlyPage({viewport:{width,height:850},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       const compactCatalog=await page.locator("#header-compact-actions [data-header-catalog-trigger]:visible").count();
@@ -925,7 +931,7 @@ try {
   // Search focus must use a blue glow on the complete form, never an orange inner outline.
   summary.headerSearchFocus = {};
   {
-    const page = await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
+    const page = await newReadOnlyPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       const input=page.locator("#header-product-search input");
@@ -963,7 +969,7 @@ try {
   // parent/submenu surface; no repeated heading or consultation CTA.
   summary.headerRefinements = [];
   for (const width of [1440, 1200, 1024]) {
-    const page = await browser.newPage({viewport:{width,height:900},deviceScaleFactor:1});
+    const page = await newReadOnlyPage({viewport:{width,height:900},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin+"/",{waitUntil:"domcontentloaded",timeout:45000});
       await page.waitForTimeout(350);
@@ -1027,7 +1033,7 @@ try {
 
   summary.productListingRoute = {};
   {
-    const page = await browser.newPage({viewport:{width:1440,height:900}});
+    const page = await newReadOnlyPage({viewport:{width:1440,height:900}});
     try {
       const response = await page.goto(frontend.origin + "/san-pham", {
         waitUntil:"domcontentloaded", timeout:45000
@@ -1061,7 +1067,7 @@ try {
   // Regression for the three audited Lighthouse accessibility failures.
   // Read-only: the published DOM is inspected without changing any user data.
   {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await newReadOnlyPage({ viewport: { width: 1440, height: 900 } });
     try {
       const client = await page.context().newCDPSession(page);
       const browserIssues = [];
@@ -1126,7 +1132,7 @@ try {
   // Targeted post-deploy consultation panel QA. Read-only on public pages.
   summary.consultationPanel = [];
   for (const width of [390, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 1 });
+    const page = await newReadOnlyPage({ viewport: { width, height: 844 }, deviceScaleFactor: 1 });
     try {
       await page.goto(frontend.origin + "/", { waitUntil: "domcontentloaded", timeout: 45000 });
       const launcher = page.locator("#ai-agent-btn");
@@ -1209,7 +1215,7 @@ try {
   // Check mobile promotion style and nested WooCommerce category dots against the live build.
   summary.mobileMenuVisual = [];
   for (const width of [390, 768]) {
-    const page = await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1});
+    const page = await newReadOnlyPage({viewport:{width,height:844},deviceScaleFactor:1});
     try {
       await page.goto(frontend.origin + "/", {waitUntil:"domcontentloaded",timeout:45000});
       await page.locator("#hamburger-btn").click({timeout:12000});
@@ -1385,7 +1391,7 @@ const bannerChecks = [1917,1440,768,390].map(width=>{
   const widthPass=Boolean(hero && Math.abs(hero.rect.w-width)<3 && Math.abs(hero.rect.x)<2);
   const mediaPass=hero ? hero.srcs.some(img=>{
     const src=String(img.src||"");
-    const expectedHost=src.startsWith("https://marine-aqua.io.vn/images/pages/") ||
+    const expectedHost=src.startsWith("https://marine-aqua.vn/images/pages/") ||
       src.startsWith("https://marine-aqua.vn/wp-content/uploads/2026/08/");
     return img.loaded && img.naturalW>10 && expectedHost &&
       src.includes("banner1-1-1380x672");
