@@ -38,10 +38,16 @@ FILES = (
     "wp-content/plugins/esc-visual-builder/includes/page-title.php",
     "wp-content/plugins/esc-visual-builder/includes/page-title-ui.php",
 )
+scope = os.environ.get("MARINEAQUA_PHP_RELEASE_SCOPE", "DEPLOY_PHP")
+if scope == "DEPLOY_RECEIVER":
+    FILES = FILES[:2]  # Protocol marker is unchanged; do not write unrelated WordPress files.
+elif scope != "DEPLOY_PHP":
+    raise ValueError("Unknown Marine Aqua PHP release scope")
 raw = os.environ.get("FTP_SERVER", "").strip()
 if "://" not in raw:
     raw = "ftp://" + raw
 u = urlsplit(raw)
+assert not u.query and not u.fragment
 assert u.hostname and u.scheme in ("ftp", "ftps") and u.port in (None,21)
 assert not u.username and not u.password and not u.path.strip("/")
 assert os.environ.get("FTP_USERNAME") and os.environ.get("FTP_PASSWORD")
@@ -54,15 +60,16 @@ for line in env.splitlines():
     if line.startswith("WC_URL="):
         vals["WC_URL"]=line.split("=",1)[1].strip().strip("'\"")
 base=urlsplit(vals.get("WC_URL",""))
-assert base.scheme=="https" and base.hostname and base.port in (None,443) and base.path in ("","/")
+assert base.scheme=="https" and base.hostname=="admin.marine-aqua.vn" and base.port in (None,443) and base.path in ("","/")
 assert not base.query and not base.fragment and not base.username and not base.password
 root=f"/domains/{base.hostname}/public_html"
 for name in FILES:
     assert (SOURCE/name).is_file() and (SOURCE/name).stat().st_size>0, name
 assert (SOURCE/"marineaqua-unzip-v2.ready").read_text().strip()=="MARINEAQUA_ASTRO_UNZIP_PROTOCOL=2"
-trigger_php = (SOURCE / "wp-content/plugins/github-trigger/vcs-build-trigger.php").read_text()
-assert "VCS_GH_REPO" in trigger_php
-assert "nghiencuukhoahoc-actions" not in trigger_php
+if scope == "DEPLOY_PHP":
+    trigger_php = (SOURCE / "wp-content/plugins/github-trigger/vcs-build-trigger.php").read_text()
+    assert "VCS_GH_REPO" in trigger_php
+    assert "nghiencuukhoahoc-actions" not in trigger_php
 
 ftp=ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=25)
 id=secrets.token_hex(8)
@@ -128,11 +135,14 @@ try:
         entry["activated"]=True
         assert remote_hash(name)==digest, "FTP activation hash mismatch"
         print("MARINEAQUA_PHP_RELEASE installed="+rel+" sha256_verified=PASS")
-    # Only after ALL activated and verified, remove rollback backups.
+    # Once every file is verified, cleanup must not unwind a complete release.
     for ent in processed:
-        in_dir(ent["dir"])
-        if ent["was_there"]:
-            ftp.delete(ent["bak"])
+        try:
+            in_dir(ent["dir"])
+            if ent["was_there"]:
+                ftp.delete(ent["bak"])
+        except Exception:
+            print("MARINEAQUA_PHP_RELEASE backup_cleanup=RETAINED")
     print("MARINEAQUA_PHP_RELEASE completed=PASS files_checked="+str(len(FILES)))
     print("MARINEAQUA_PHP_RELEASE no_astro_build=PASS")
 except BaseException as err:
@@ -155,3 +165,4 @@ except BaseException as err:
 finally:
     try:ftp.quit()
     except Exception:ftp.close()
+

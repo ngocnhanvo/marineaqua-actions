@@ -58,7 +58,7 @@ def valid_request(doc: object) -> dict:
         raise BridgeError("An exact, 40-character source_sha is required")
     if action == "workflow_dispatch":
         if (doc["workflow"] != TARGETS[action]["workflow"] or doc["ref"] != "main" or
-                doc["inputs"] != {"confirm": "DEPLOY_PHP"}):
+                doc["inputs"] not in ({"confirm": "DEPLOY_PHP"}, {"confirm": "DEPLOY_RECEIVER"})):
             raise BridgeError("PHP workflow, branch or confirmation does not match the release contract")
     else:
         if (doc["event_type"] != "wp_trigger_build" or
@@ -140,7 +140,7 @@ class GitHub:
         if doc["action"] == "workflow_dispatch":
             return self.api("POST",
                 f"/repos/{ACTIONS_REPO}/actions/workflows/{doc['workflow']}/dispatches",
-                data={"ref": "main", "inputs": {"confirm": "DEPLOY_PHP"}})
+                data={"ref": "main", "inputs": doc["inputs"]})
         return self.api("POST", f"/repos/{ACTIONS_REPO}/dispatches",
             data={"event_type": "wp_trigger_build",
                   "client_payload": doc["client_payload"]})
@@ -221,3 +221,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

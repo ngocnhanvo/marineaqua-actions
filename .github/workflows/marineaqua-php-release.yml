@@ -3,17 +3,17 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type DEPLOY_PHP to allow WordPress PHP upload (no Astro build)'
+        description: 'Type DEPLOY_PHP or DEPLOY_RECEIVER for only the Astro receiver (no Astro build)'
         required: true
         type: string
 permissions:
   contents: read
 concurrency:
-  group: marineaqua-wp-php-release
+  group: marineaqua-astro-production-deploy
   cancel-in-progress: false
 jobs:
   wordpress-php:
-    if: github.repository == 'ngocnhanvo/marineaqua-actions' && inputs.confirm == 'DEPLOY_PHP'
+    if: github.repository == 'ngocnhanvo/marineaqua-actions' && (inputs.confirm == 'DEPLOY_PHP' || inputs.confirm == 'DEPLOY_RECEIVER')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -29,7 +29,16 @@ jobs:
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-php
           persist-credentials: false
+      - name: Validate receiver before deployment
+        run: |
+          set -euo pipefail
+          php -l source-php/marineaqua-image-delta.php
+          php -l source-php/marineaqua-unzip.php
+          php source-php/tests/marineaqua-image-delta.php
+          php source-php/tests/marineaqua-static-delta.php
+          test "$(cat source-php/marineaqua-unzip-v2.ready)" = 'MARINEAQUA_ASTRO_UNZIP_PROTOCOL=2'
       - name: PHP syntax and project identity
+        if: inputs.confirm == 'DEPLOY_PHP'
         shell: bash
         run: |
           set -euo pipefail
@@ -68,6 +77,7 @@ jobs:
         shell: bash
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
+          MARINEAQUA_PHP_RELEASE_SCOPE: ${{ inputs.confirm }}
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
@@ -94,7 +104,7 @@ jobs:
           if len(values)!=1:
               raise RuntimeError('Expected one WordPress WC_URL in ENV_FILE')
           parsed=urlsplit(values[0])
-          if not (parsed.scheme=='https' and parsed.hostname
+          if not (parsed.scheme=='https' and parsed.hostname=='admin.marine-aqua.vn'
               and not parsed.username and not parsed.password and parsed.port in (None,443)
               and parsed.path in ('','/') and not parsed.query and not parsed.fragment):
               raise RuntimeError('Invalid WordPress HTTPS origin in ENV_FILE')
@@ -112,3 +122,4 @@ jobs:
                   raise RuntimeError('Configured WP unzip readiness endpoint unavailable')
               time.sleep(3)
           PY
+
