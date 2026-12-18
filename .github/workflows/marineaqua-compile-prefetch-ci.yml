@@ -32,3 +32,31 @@ jobs:
           node --check astro.config.mjs
           pnpm install --frozen-lockfile
           pnpm exec vitest run scripts/marine-compile-requests.test.ts src/lib/wordpress/products/productLogPagination.test.ts src/lib/wordpress/products/getDataFromLogs.test.ts scripts/product-category-cache.test.ts
+  target-check:
+    name: Check deployment origin settings without showing secret values (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Compare configured WordPress and frontend origins to the project page
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,re
+          from urllib.parse import urlsplit
+          data={}
+          for line in os.environ.get('ENV_FILE','').splitlines():
+              m=re.match(r'^\s*(?:export\s+)?(WC_URL_CLIENT|WC_URL)\s*=\s*(.*)\s*$',line)
+              if m:
+                  data[m[1]]=m[2].strip().strip('"\'')
+          for key,expected in [('WC_URL_CLIENT','marine-aqua.com'), ('WC_URL','admin.marine-aqua.com')]:
+              try:
+                  u=urlsplit(data.get(key,''))
+                  valid=(u.scheme=='https' and u.hostname==expected and not u.username
+                         and not u.password and u.port in (None,443) and u.path in ('','/')
+                         and not u.query and not u.fragment)
+              except ValueError:
+                  valid=False
+              print(key+'_MATCHES_PROJECT_PAGE='+('true' if valid else 'false'))
+          PY
