@@ -27,7 +27,7 @@ jobs:
       MARINEAQUA_DEPLOY_SOURCE_BRANCH: master
       MARINEAQUA_DEPLOY_REQUEST_DOMAIN: ${{ github.event.client_payload.site_domain }}
     steps:
-      - name: Checkout immutable MARINE AQUA deploy scripts
+      - name: Checkout immutable MARINEAQUA deploy scripts
         uses: actions/checkout@v4
         with:
           path: actions-hub
@@ -39,7 +39,7 @@ jobs:
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
-      - name: Verify MARINE AQUA production source and configured WordPress/frontend destinations
+      - name: Verify MARINEAQUA production source and configured WordPress/frontend destinations
         shell: bash
         run: |
           set -euo pipefail
@@ -56,22 +56,22 @@ jobs:
           for line in os.environ['ENV_FILE'].splitlines():
               m=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$',line)
               if m:vals[m[1]]=m[2].strip().strip('"\'')
-          def origin(key):
+          def canonical_origin(key):
               url=urlsplit(vals.get(key,''))
               if (url.scheme!='https' or not url.hostname or url.username or url.password
                   or url.port not in (None,443) or url.path not in ('','/')
                   or url.query or url.fragment):
-                  raise RuntimeError('Invalid HTTPS origin: '+key)
+                  raise RuntimeError('Invalid canonical HTTPS origin: '+key)
               return url.hostname, 'https://'+url.hostname
-          wp_host,wp_origin=origin('WC_URL')
-          client_host,client_origin=origin('WC_URL_CLIENT')
-          if wp_host==client_host:
-              raise RuntimeError('WordPress and frontend origins cannot be identical')
-          # Same as inherited NCKH workflow, but migrate-safe: target is
-          # derived exclusively from the validated WC_URL_CLIENT, not a new var.
+          wp_host,wp_origin=canonical_origin('WC_URL')
+          client_host,client_origin=canonical_origin('WC_URL_CLIENT')
+          if client_host != 'marine-aqua.vn':
+              raise RuntimeError('Frontend domain is not an approved Marine Aqua destination')
+          if wp_host != 'admin.'+client_host:
+              raise RuntimeError('WordPress and frontend domains disagree in ENV_FILE')
           target='/domains/'+client_host+'/public_html/'
           if os.environ.get('MARINEAQUA_DEPLOY_REQUEST_DOMAIN')!=client_host:
-              raise RuntimeError('Build trigger domain disagrees with WordPress frontend')
+              raise RuntimeError('Build trigger domain disagrees with Marine Aqua canonical frontend')
           if any(x in vals for x in ('NCKH_GOOGLE_OAUTH_JSON','NCKH_SESSION_KEY',
                                      'MARINEAQUA_GOOGLE_OAUTH_JSON','MARINEAQUA_SESSION_KEY',
                                      'GOOGLE_OAUTH_STAGING_JSON')):
@@ -82,16 +82,16 @@ jobs:
               out.write('MARINEAQUA_WP_ORIGIN='+wp_origin+'\n')
               out.write('ASTRO_FTP_TARGET='+target+'\n')
               out.write('FTP_ASTRO_DIR='+target+'\n')
-          print('PASS: MARINE AQUA master and deployment target derived from WC_URL_CLIENT')
+          print('PASS: MARINEAQUA master pinned to validated ENV_FILE WordPress/frontend origins')
           PY
-      - name: Refuse application-specific private runtime in reusable Template
+      - name: Refuse application-specific private runtime in reusable Marine Aqua
         shell: bash
         run: |
           set -euo pipefail
           test ! -d source/src/lib/nckh
           test ! -d source/src/pages/api/nckh
           test ! -d source/src/pages/api/auth/google
-      - name: Verify signed staging destination and fetch reusable inventory concurrently
+      - name: Verify signed staging destination and read reusable inventory concurrently
         id: signed_preflight
         background: true
         shell: bash
@@ -100,15 +100,15 @@ jobs:
           set -euo pipefail
           set +x
           python3 -m py_compile actions-hub/scripts/marineaqua-remote-unzip.py
-          # Both calls are authenticated, read-only, and independent. Do not
-          # build or upload until BOTH checks have completed successfully.
+          # Both calls are independent, read-only and authenticated.
+          # This whole step runs in the background while dependency/cache
+          # preparation continues; an explicit wait below still fails closed
+          # before Astro build or FTP.
           verify_log="$(mktemp)"
           inventory_log="$(mktemp)"
           trap 'rm -f "$verify_log" "$inventory_log"' EXIT
           python3 actions-hub/scripts/marineaqua-remote-unzip.py verify >"$verify_log" 2>&1 &
           verify_pid=$!
-          # Sitemap is generated from WordPress during build; inventory only
-          # tracks signed reusable assets, never the deployed sitemap revision.
           python3 actions-hub/scripts/marineaqua-remote-unzip.py manifest >"$inventory_log" 2>&1 &
           inventory_pid=$!
           verify_status=0
@@ -118,26 +118,29 @@ jobs:
           cat "$verify_log"
           cat "$inventory_log"
           if (( verify_status != 0 || inventory_status != 0 )); then
-            echo "::error::Signed preflight or asset inventory failed; deployment stopped."
+            echo "::error::Signed preflight or reusable asset inventory failed; deploy stopped."
             exit 1
           fi
-      # Cache only exact-lock dependencies; never cache .env or built releases.
+
       - name: Set up pnpm 9 (without installing project dependencies)
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.9
           run_install: false
+
       - name: Restore exact-lock node_modules
         id: node_modules_cache
         uses: actions/cache/restore@v4
         with:
           path: source/node_modules
           key: marineaqua-prod-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-pnpm9-${{ hashFiles('source/package.json', 'source/pnpm-lock.yaml') }}
-      - name: Set up Node.js 24 for exact dependency cache hit
+
+      - name: Set up Node.js 24 for exact node_modules cache hit
         if: steps.node_modules_cache.outputs.cache-hit == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+
       - name: Set up Node.js 24 with pnpm store fallback
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
@@ -145,6 +148,7 @@ jobs:
           node-version: '24'
           cache: pnpm
           cache-dependency-path: source/pnpm-lock.yaml
+
       - name: Restore Astro cache read-only
         id: astro_cache_restore
         uses: actions/cache/restore@v4
@@ -154,55 +158,91 @@ jobs:
           restore-keys: |
             marineaqua-prod-dot-cache-v3-${{ runner.os }}-
             marineaqua-prod-dot-cache-v2-${{ runner.os }}-
+
       - name: Fingerprint restored Astro cache
         id: astro_cache_before
         shell: bash
         working-directory: source
         run: |
+          set -euo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import hashlib,time
+          import hashlib, time
           from pathlib import Path
-          h=hashlib.sha256(); files=total=0
-          for p in sorted(Path('.cache').rglob('*')):
-              if p.is_file():
-                  rel=p.relative_to('.cache').as_posix().encode()
-                  content=p.read_bytes()
-                  h.update(len(rel).to_bytes(4,'big'));h.update(rel)
-                  h.update(len(content).to_bytes(8,'big'))
-                  h.update(hashlib.sha256(content).digest())
-                  files+=1;total+=len(content)
-          print('fingerprint='+h.hexdigest())
-          print('files='+str(files));print('bytes='+str(total))
+
+          root = Path('.cache')
+          started = time.monotonic()
+          digest = hashlib.sha256()
+          files = 0
+          total = 0
+          if root.is_dir():
+              for item in sorted(p for p in root.rglob('*') if p.is_file()):
+                  rel = item.relative_to(root).as_posix().encode()
+                  raw = item.read_bytes()
+                  digest.update(len(rel).to_bytes(4, 'big'))
+                  digest.update(rel)
+                  digest.update(len(raw).to_bytes(8, 'big'))
+                  digest.update(hashlib.sha256(raw).digest())
+                  files += 1
+                  total += len(raw)
+          print('fingerprint=' + digest.hexdigest())
+          print('files=' + str(files))
+          print('bytes=' + str(total))
+          print('elapsed_ms=' + str(round((time.monotonic() - started) * 1000)))
           PY
-      - name: Install dependencies only on exact-lock cache miss
+
+      - name: Install locked Astro dependencies on exact-cache miss
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        timeout-minutes: 12
         shell: bash
         working-directory: source
-        timeout-minutes: 12
         run: |
           set -euo pipefail
+          echo "MARINE_BUILD_STAGE=DEPENDENCIES_START $(date -u +%FT%TZ)"
           timeout --signal=TERM --kill-after=15s 660s pnpm install --frozen-lockfile --prefer-offline
-      - name: Validate dependency tree
+          echo "MARINE_BUILD_STAGE=DEPENDENCIES_EXIT $(date -u +%FT%TZ)"
+
+      - name: Validate exact dependency tree
         shell: bash
         working-directory: source
         run: |
           set -euo pipefail
           test -x node_modules/.bin/astro
           pnpm exec astro --version
-          echo "MARINEAQUA_NODE_MODULES_CACHE_HIT=${{ steps.node_modules_cache.outputs.cache-hit }}"
+          echo "MARINE_NODE_MODULES_CACHE_HIT=${{ steps.node_modules_cache.outputs.cache-hit }}"
+          du -sb node_modules | awk '{print "MARINE_NODE_MODULES_BYTES="$1}'
+
       - name: Wait for signed staging preflight before Astro build
         wait: signed_preflight
-      - name: Build Astro Production (incremental WordPress data cache)
+      - name: Prepare canonical WordPress build environment
+        timeout-minutes: 3
         shell: bash
         working-directory: source
-        timeout-minutes: 12
         run: |
           set -euo pipefail
-          printf '%s\n' "$ENV_FILE" > .env
-          echo "::group::Astro build using real WordPress data"
-          pnpm run build-git
-          echo "::endgroup::"
-          echo "ASTRO_BUILD_COMPLETE=PASS"
+          python3 - <<'PY'
+          import os,re
+          kept=[]
+          for line in os.environ['ENV_FILE'].splitlines():
+              m=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=',line)
+              if m and m.group(1) in ('WC_URL','WC_URL_CLIENT'):
+                  continue
+              kept.append(line)
+          kept.append('WC_URL='+os.environ['MARINEAQUA_WP_ORIGIN'])
+          kept.append('WC_URL_CLIENT='+os.environ['MARINEAQUA_CLIENT_ORIGIN'])
+          with open('.env','w',encoding='utf8') as out:
+              out.write('\n'.join(kept).rstrip()+'\n')
+          PY
+          echo "MARINE_BUILD_STAGE=CANONICAL_ENV_READY $(date -u +%FT%TZ)"
+      - name: Build Astro Production (incremental WordPress data cache)
+        timeout-minutes: 22
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          echo "MARINE_BUILD_STAGE=ASTRO_START $(date -u +%FT%TZ)"
+          # An open Node handle can remain after Astro prints Complete!.
+          timeout --signal=TERM --kill-after=15s 1200s pnpm run build-git
+          echo "MARINE_BUILD_STAGE=ASTRO_PROCESS_EXIT $(date -u +%FT%TZ)"
       - name: Fingerprint Astro cache after build
         id: astro_cache_after
         shell: bash
@@ -212,39 +252,65 @@ jobs:
           MATCHED_CACHE_KEY: ${{ steps.astro_cache_restore.outputs.cache-matched-key }}
           CACHE_V3_PREFIX: marineaqua-prod-dot-cache-v3-${{ runner.os }}-
         run: |
+          set -euo pipefail
           python3 - <<'PY'
-          import hashlib,os
+          import hashlib, os, time
           from pathlib import Path
-          h=hashlib.sha256();files=total=0
-          for p in sorted(Path('.cache').rglob('*')):
-              if p.is_file():
-                  rel=p.relative_to('.cache').as_posix().encode()
-                  content=p.read_bytes()
-                  h.update(len(rel).to_bytes(4,'big'));h.update(rel)
-                  h.update(len(content).to_bytes(8,'big'))
-                  h.update(hashlib.sha256(content).digest())
-                  files+=1;total+=len(content)
-          fp=h.hexdigest()
-          unchanged=(fp==os.environ.get('PRE_FINGERPRINT'))
-          v3=os.environ.get('MATCHED_CACHE_KEY','').startswith(os.environ['CACHE_V3_PREFIX'])
-          required=not unchanged or not v3
-          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
-              out.write('fingerprint='+fp+'\n')
-              out.write('save_required='+str(required).lower()+'\n')
-          print(f'MARINEAQUA_CACHE_AFTER files={files} bytes={total} unchanged={unchanged} save_required={required}')
+
+          root = Path('.cache')
+          started = time.monotonic()
+          digest = hashlib.sha256()
+          files = 0
+          total = 0
+          if root.is_dir():
+              for item in sorted(p for p in root.rglob('*') if p.is_file()):
+                  rel = item.relative_to(root).as_posix().encode()
+                  raw = item.read_bytes()
+                  digest.update(len(rel).to_bytes(4, 'big'))
+                  digest.update(rel)
+                  digest.update(len(raw).to_bytes(8, 'big'))
+                  digest.update(hashlib.sha256(raw).digest())
+                  files += 1
+                  total += len(raw)
+          fingerprint = digest.hexdigest()
+          previous = os.environ.get('PRE_FINGERPRINT', '')
+          matched = os.environ.get('MATCHED_CACHE_KEY', '')
+          prefix = os.environ.get('CACHE_V3_PREFIX', '')
+          unchanged = fingerprint == previous
+          already_v3 = bool(prefix and matched.startswith(prefix))
+          save_required = (not unchanged) or (not already_v3)
+          elapsed = round((time.monotonic() - started) * 1000)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as out:
+              out.write('fingerprint=' + fingerprint + '\n')
+              out.write('files=' + str(files) + '\n')
+              out.write('bytes=' + str(total) + '\n')
+              out.write('elapsed_ms=' + str(elapsed) + '\n')
+              out.write('unchanged=' + ('true' if unchanged else 'false') + '\n')
+              out.write('save_required=' + ('true' if save_required else 'false') + '\n')
+          print('MARINE_DOT_CACHE_AFTER files=%d bytes=%d hash_ms=%d unchanged=%d save_required=%d' % (
+              files, total, elapsed, 1 if unchanged else 0, 1 if save_required else 0))
           PY
-      - name: Verify generated Astro server and homepage
+
+      - name: Validate compiled Astro dist output
+        timeout-minutes: 3
         shell: bash
         working-directory: source
-        timeout-minutes: 2
         run: |
           set -euo pipefail
           node --check dist/server/entry.mjs
           test -s dist/client/index.html
           test -s dist/server/entry.mjs
-          echo "ASTRO_OUTPUT_VALIDATION=PASS"
+          echo "MARINE_BUILD_STAGE=DIST_CHECKS_PASS $(date -u +%FT%TZ)"
           echo "Build source SHA: $(git rev-parse HEAD) (master)" >> "$GITHUB_STEP_SUMMARY"
-      - name: Package only compiled staging output (strictly no .env)
+      - name: Validate built-in Python FTPS upload client
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile actions-hub/scripts/marineaqua-resumable-ftps.py
+          echo "MARINE_BUILD_STAGE=PYTHON_FTPS_READY $(date -u +%FT%TZ)"
+      - name: Prepare staging files and SEO metadata (strictly no .env)
+        timeout-minutes: 6
         shell: bash
         working-directory: source
         run: |
@@ -315,18 +381,60 @@ jobs:
                   'branch':'master','commit':sha,'target':os.environ['MARINEAQUA_CLIENT_HOST'],
               },handle)
           PY
+          # PHP uses the root copy for signed activation/rollback provenance.
+          # Astro Node serves public static from client/, so publish the exact
+          # same marker there for DEPLOY_READY verification.
+          cp deploy/marineaqua-staging-build.json deploy/client/marineaqua-staging-build.json
+          cmp -s deploy/marineaqua-staging-build.json deploy/client/marineaqua-staging-build.json
           test ! -e deploy/.env
           test -s deploy/server/entry.mjs
           test -s deploy/client/index.html
+          echo "MARINE_BUILD_STAGE=PREPARE_STAGING_FILES_AND_SEO_METADATA_STRICTLY_NO_ENV__PASS $(date -u +%FT%TZ)"
+      - name: Compute signed reusable image/static deltas
+        timeout-minutes: 8
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
           # Image and public static reuse only remove bytes from the ZIP
           # after a signed PHP inventory proves both hash and size unchanged.
           # server/ SSR, index.html and SEO files remain in every release.
           # PHP restores every reused byte into verified staging BEFORE swap.
           python3 ../actions-hub/scripts/marineaqua-image-delta-package.py
           python3 ../actions-hub/scripts/marineaqua-static-delta-package.py
+          echo "MARINE_BUILD_STAGE=COMPUTE_SIGNED_REUSABLE_IMAGE_STATIC_DELTAS_PASS $(date -u +%FT%TZ)"
+      - name: Prepare verified reusable files while archive uploads
+        id: prepared_reuse
+        background: true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u actions-hub/scripts/marineaqua-remote-unzip.py prepare
+      - name: Cleanup previous private rollback backup in background
+        id: previous_backup_cleanup
+        background: true
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u actions-hub/scripts/marineaqua-remote-unzip.py cleanup-previous
+      - name: Create compiled staging ZIP
+        timeout-minutes: 8
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
           cd deploy
           zip -q -r ../upload/marineaqua-astro.zip .
           cd ..
+          echo "MARINE_BUILD_STAGE=CREATE_COMPILED_STAGING_ZIP_PASS $(date -u +%FT%TZ)"
+      - name: Verify staging ZIP security and source provenance
+        timeout-minutes: 3
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
           python3 - <<'PY'
           import json
           import os
@@ -357,51 +465,63 @@ jobs:
                       not isinstance(static_delta.get('files'),dict)):
                       raise RuntimeError('Malformed static delta ZIP marker')
                   for name in static_delta['reuse']:
-                      if (not isinstance(name,str) or name=='index.html' or
-                          'client/'+name in names or name not in static_delta['files']):
+                      if (not isinstance(name,str)
+                          or name in ('index.html','marineaqua-staging-build.json')
+                          or 'client/'+name in names or name not in static_delta['files']):
                           raise RuntimeError('Reused static file was improperly uploaded')
               meta=json.loads(z.read('marineaqua-staging-build.json'))
               if (meta.get('branch')!='master'
                   or meta.get('commit')!=os.environ['MARINEAQUA_DEPLOY_COMMIT']
                   or meta.get('target')!=os.environ['MARINEAQUA_CLIENT_HOST']):
                   raise RuntimeError('Archive provenance marker mismatch')
-              for required in ('server/entry.mjs','client/index.html','marineaqua-staging-build.json'):
+              for required in (
+                  'server/entry.mjs',
+                  'client/index.html',
+                  'marineaqua-staging-build.json',
+                  'client/marineaqua-staging-build.json',
+              ):
                   if required not in names:raise RuntimeError('Missing staged bundle file: '+required)
+              if z.read('marineaqua-staging-build.json') != z.read('client/marineaqua-staging-build.json'):
+                  raise RuntimeError('Root/client provenance markers differ')
           print('PASS: ZIP contains dev server/client and provenance, no private environment file.')
           PY
-      - name: Save exact-lock node_modules after successful Astro build
+          echo "MARINE_BUILD_STAGE=VERIFY_STAGING_ZIP_SECURITY_AND_SOURCE_PROVENANCE_PASS $(date -u +%FT%TZ)"
+      - name: Upload compiled staging archive by Python FTP_TLS
+        timeout-minutes: 7
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "MARINE_BUILD_STAGE=PYTHON_FTPS_UPLOAD_START $(date -u +%FT%TZ)"
+          timeout --signal=TERM --kill-after=10s 360s python3 -u actions-hub/scripts/marineaqua-resumable-ftps.py
+          echo "MARINE_BUILD_STAGE=PYTHON_FTPS_UPLOAD_EXIT $(date -u +%FT%TZ)"
+      - name: Wait for verified reuse preparation before activation
+        wait: prepared_reuse
+      - name: Wait for previous rollback cleanup before retaining a new backup
+        wait: previous_backup_cleanup
+      - name: Verify provenance and activate staging bundle using signed PHP rollback
+        shell: bash
+        run: python3 actions-hub/scripts/marineaqua-remote-unzip.py unpack
+
+      - name: Save exact-lock node_modules after successful deploy
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: source/node_modules
           key: marineaqua-prod-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-pnpm9-${{ hashFiles('source/package.json', 'source/pnpm-lock.yaml') }}
-      - name: Save Astro cache only when changed
+
+      - name: Save Astro cache only when content changed or v3 migration is needed
         if: steps.astro_cache_after.outputs.save_required == 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: source/.cache
           key: marineaqua-prod-dot-cache-v3-${{ runner.os }}-${{ steps.astro_cache_after.outputs.fingerprint }}
-      - name: Report warm-cache reuse
+
+      - name: Report warm cache reuse
         if: steps.astro_cache_after.outputs.save_required != 'true'
         shell: bash
-        run: echo "MARINEAQUA_DOT_CACHE_SAVE=SKIPPED_UNCHANGED"
-
-      - name: Verify Python FTPS transport (stdlib, no APT)
-        shell: bash
-        timeout-minutes: 1
         run: |
-          set -euo pipefail
-          python3 -m py_compile actions-hub/scripts/marineaqua-ftps-upload.py
-          echo "PYTHON_FTPS_TRANSPORT=READY"
-      - name: Upload compiled staging archive by verified Python FTP-TLS
-        shell: bash
-        timeout-minutes: 7
-        run: |
-          set -euo pipefail
-          timeout --signal=TERM --kill-after=10s 360s python3 -u actions-hub/scripts/marineaqua-ftps-upload.py
-      - name: Verify provenance and activate staging bundle using signed PHP rollback
-        shell: bash
-        run: python3 actions-hub/scripts/marineaqua-remote-unzip.py unpack
+          echo "MARINE_DOT_CACHE_SAVE=SKIPPED_UNCHANGED"
+          echo "MARINE_NODE_MODULES_CACHE_HIT=${{ steps.node_modules_cache.outputs.cache-hit }}"
 

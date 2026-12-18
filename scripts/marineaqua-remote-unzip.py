@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Signed Astro ZIP deployment for TEMPLATE. Uses the inherited SOURCE_REPO_PAT token.
+"""Signed Astro ZIP deployment for MARINEAQUA. Uses the inherited SOURCE_REPO_PAT token.
 
 verify: read-only readiness + signed target check, before FTP upload.
 manifest: authenticated inventory for optional image/public static reuse.
 unpack: verify artifact identity, then POST an authenticated unzip instruction.
 """
+import base64
+import gzip
 import hashlib
 import hmac
 import json
 import os
 from pathlib import Path
 import re
+import secrets
 import sys
 import time
 from urllib.error import HTTPError, URLError
@@ -98,19 +101,19 @@ def signed_post(endpoint, token, data, timeout):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("verify", "manifest", "unpack"):
-        raise ValueError("Usage: marineaqua-remote-unzip.py verify|manifest|unpack")
+    if len(sys.argv) != 2 or sys.argv[1] not in ("verify", "manifest", "prepare", "cleanup-previous", "unpack"):
+        raise ValueError("Usage: marineaqua-remote-unzip.py verify|manifest|prepare|cleanup-previous|unpack")
     mode = sys.argv[1]
     config = os.environ["ENV_FILE"]
     client_url = env_value(config, "WC_URL_CLIENT")
     admin_url = env_value(config, "WC_URL")
     _, client_host = validate_url(client_url)
     backend, _ = validate_url(admin_url)
-    # MARINE AQUA origin is WordPress-managed; a domain migration changes ENV_FILE,
-    # not this deploy tool. The signed TEMPLATE-only PHP endpoint verifies the
+    # MARINEAQUA origin is WordPress-managed; a domain migration changes ENV_FILE,
+    # not this deploy tool. The signed MARINEAQUA-only PHP endpoint verifies the
     # tenant, WordPress-managed frontend domain and FTP destination.
-    if not backend or backend == client_url:
-        raise ValueError("Invalid MARINE AQUA WordPress origin")
+    if client_host != "marine-aqua.vn" or backend != "https://admin.marine-aqua.vn":
+        raise ValueError("Invalid MARINEAQUA WordPress origin")
     ftp_target = os.environ["ASTRO_FTP_TARGET"].strip()
     derived = "/domains/%s/public_html/" % client_host
     if not TARGET_PATTERN.fullmatch(ftp_target) or ".." in ftp_target or "//" in ftp_target:
@@ -119,7 +122,7 @@ def main():
     # This path is configured per-project and must exactly correspond to the
     # WordPress-administered frontend origin. Never infer deployment from caller.
     if ftp_target != derived:
-        raise ValueError("MARINE AQUA FTP target differs from configured frontend origin")
+        raise ValueError("MARINEAQUA FTP target differs from configured frontend origin")
     token = os.environ["SOURCE_REPO_PAT"]
     if len(token) < 20:
         raise ValueError("Existing SOURCE_REPO_PAT is unavailable")
@@ -136,6 +139,8 @@ def main():
         result = signed_post(backend + "/marineaqua-unzip.php", token, {"action": "check", **common}, 30)
         if result.get("host") != client_host or result.get("target") != ftp_target:
             raise RuntimeError("Remote WordPress unzip target does not match the verified FTP target")
+        if result.get("parallel_release") != 1:
+            raise RuntimeError("Marine Aqua parallel PHP receiver is not active")
         print("SIGNED_UNZIP_PREFLIGHT_OK: %s" % ftp_target)
         return
 
@@ -176,14 +181,27 @@ def main():
         # The signed PHP inventory may optionally include client-only HTML,
         # CSS, JS and public JSON. Older PHP has no 'static' key: full ZIP fallback.
         static = result.get("static")
+        static_scope = result.get("static_scope")
+        if static_scope is not None and static_scope not in (
+                "exclude-images-v1", "exclude-images-v2-media"):
+            raise RuntimeError("Unsupported signed static inventory scope")
+        if static_scope is not None and static is None:
+            raise RuntimeError("Signed static inventory scope without static data")
         if static is not None:
             if not isinstance(static, dict) or len(static) > 5000:
                 raise RuntimeError("Invalid signed static inventory")
+            if static_scope in ("exclude-images-v1", "exclude-images-v2-media") and any(
+                    name.startswith("images/") for name in static):
+                raise RuntimeError("Signed static inventory unexpectedly includes images")
             static_bytes = 0
+            approved_ext = (r"\.(?:html|css|js|json|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|eot|pdf)$"
+                            if static_scope == "exclude-images-v2-media"
+                            else r"\.(?:html|css|js|json)$")
             for name, meta in static.items():
-                if (not isinstance(name, str) or len(name) > 240 or name == "index.html"
+                if (not isinstance(name, str) or len(name) > 240
+                    or name in ("index.html", "marineaqua-staging-build.json")
                     or name.startswith("images/")
-                    or not re.search(r"\.(?:html|css|js|json)$", name)):
+                    or not re.search(approved_ext, name)):
                     raise RuntimeError("Invalid signed static asset name")
                 pieces = name.split("/")
                 if (not all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", p)
@@ -197,6 +215,8 @@ def main():
                 if static_bytes > 104857600:
                     raise RuntimeError("Signed static inventory too large")
             inventory["static"] = static
+            if static_scope is not None:
+                inventory["static_scope"] = static_scope
             print("MARINEAQUA_STATIC_DELTA_REMOTE_FILES=%d remote_bytes=%d" %
                   (len(static), static_bytes))
         target_file = Path("source/.marineaqua-remote-image-manifest.json")
@@ -207,35 +227,97 @@ def main():
         print("MARINEAQUA_IMAGE_DELTA_REMOTE_IMAGES=%d remote_bytes=%d" % (len(images), total))
         return
 
+    if mode == "cleanup-previous":
+        started = time.monotonic()
+        result = signed_post(backend + "/marineaqua-unzip.php", token, {
+            "action": "cleanup_previous_backup",
+            **common,
+        }, 90)
+        if (result.get("host") != client_host or result.get("target") != ftp_target
+                or type(result.get("removed")) is not bool
+                or type(result.get("cleanup_ms")) is not int
+                or result["cleanup_ms"] < 0 or result["cleanup_ms"] > 90000):
+            raise RuntimeError("Previous backup cleanup response does not match this deployment")
+        print("MARINE_PREVIOUS_BACKUP_CLEANUP removed=%d seconds=%.3f server_ms=%d" % (
+            1 if result["removed"] else 0,
+            time.monotonic() - started,
+            result["cleanup_ms"],
+        ))
+        return
+
+    if mode == "prepare":
+        image_path = Path("source/deploy/marineaqua-image-delta.json")
+        static_path = Path("source/deploy/marineaqua-static-delta.json")
+        image_marker = image_path.read_text(encoding="utf-8") if image_path.is_file() else None
+        static_marker = static_path.read_text(encoding="utf-8") if static_path.is_file() else None
+        ticket_path = Path("source/.marineaqua-prepared-reuse.json")
+        if ticket_path.exists() or ticket_path.is_symlink():
+            ticket_path.unlink()
+        if image_marker is None and static_marker is None:
+            print("MARINE_PREPARED_REUSE=SKIPPED no-delta-markers")
+            return
+
+        prepare_id = secrets.token_hex(16)
+        started = time.monotonic()
+        def compressed_marker(value):
+            if value is None:
+                return None
+            raw = gzip.compress(value.encode("utf-8"), compresslevel=9, mtime=0)
+            return base64.b64encode(raw).decode("ascii")
+
+        image_encoded = compressed_marker(image_marker)
+        static_encoded = compressed_marker(static_marker)
+        encoded_bytes = sum(len(value or "") for value in (image_encoded, static_encoded))
+        original_bytes = sum(len((value or "").encode("utf-8"))
+                             for value in (image_marker, static_marker))
+        print("MARINE_PREPARED_REUSE_PAYLOAD original_bytes=%d encoded_chars=%d" %
+              (original_bytes, encoded_bytes))
+        # Hosting can reject larger POST bodies at the reverse proxy (HTTP 413).
+        # Do not discard ZIP image delta: PHP already supports the original
+        # verified restore-from-live path when unpack has no prepare ticket.
+        # Reserve headroom for the signed JSON envelope and optional static
+        # marker; skip the entire snapshot so both marker sets restore alike.
+        if encoded_bytes > 65536:
+            print("MARINE_PREPARED_REUSE=SKIPPED oversized-request; "
+                  "delta-restored-during-signed-activation encoded_chars=%d" % encoded_bytes)
+            return
+        result = signed_post(backend + "/marineaqua-unzip.php", token, {
+            "action": "prepare_reuse",
+            **common,
+            "prepare_id": prepare_id,
+            "marker_encoding": "gzip-base64",
+            "image_marker_gzip_b64": image_encoded,
+            "static_marker_gzip_b64": static_encoded,
+        }, 120)
+        if (result.get("host") != client_host or result.get("target") != ftp_target
+                or result.get("prepare_id") != prepare_id
+                or type(result.get("images")) is not int or result["images"] < 0
+                or type(result.get("static")) is not int or result["static"] < 0):
+            raise RuntimeError("Prepared reuse response does not match this deployment")
+        ticket_path.write_text(json.dumps({
+            "format": 1,
+            "prepare_id": prepare_id,
+        }, sort_keys=True), encoding="utf-8")
+        elapsed = round(time.monotonic() - started, 3)
+        print("MARINE_PREPARED_REUSE=READY id=%s images=%d static=%d seconds=%.3f server_ms=%s" % (
+            prepare_id, result["images"], result["static"], elapsed, result.get("prepare_ms", "?")))
+        return
+
     archive = Path(os.environ.get("ZIP_PATH", "source/upload/marineaqua-astro.zip"))
     if not archive.is_file():
         raise ValueError("No Astro deployment ZIP exists")
     # Archived recovery ZIPs from a previous domain must not be deployed to a new domain.
     with ZipFile(archive) as zf:
-        staging = os.environ.get("MARINEAQUA_STAGING_SOURCE") == "github"
-        production = os.environ.get("MARINEAQUA_PRODUCTION_SOURCE") == "master"
-        if staging and production:
-            raise ValueError("Ambiguous MARINE AQUA deployment source")
-        if staging or production:
-            # Both modern deployment paths are credential-free signed ZIPs.
-            # The marker name remains compatible with the existing PHP
-            # atomic activation and sitemap revision hand-off protocol.
-            if ".env" in zf.namelist():
-                raise ValueError("Refusing MARINE AQUA deploy archive containing public-root .env")
-            manifest = json.loads(zf.read("marineaqua-staging-build.json").decode("utf-8"))
-            expected_branch = "master" if production else "github"
-            commit = os.environ.get("MARINEAQUA_DEPLOY_COMMIT" if production else "MARINEAQUA_STAGING_COMMIT", "")
-            if (manifest.get("branch") != expected_branch
-                    or manifest.get("commit") != commit
-                    or not re.fullmatch(r"[0-9a-f]{40}", commit)
-                    or manifest.get("target") != client_host
-                    or ftp_target != derived):
-                raise ValueError("Unsigned or mismatched MARINE AQUA source provenance")
-        else:
-            packaged_env = zf.read(".env").decode("utf-8")
-            packaged_url = env_value(packaged_env, "WC_URL_CLIENT")
-            if validate_url(packaged_url)[1] != client_host:
-                raise ValueError("Archived ZIP was built for a different frontend domain")
+        if os.environ.get("MARINEAQUA_PRODUCTION_SOURCE") != "master":
+            raise ValueError("Marine Aqua deployment must use master")
+        if any(part.rsplit("/", 1)[-1] == ".env" for part in zf.namelist()):
+            raise ValueError("Refusing a deployment ZIP containing .env")
+        manifest = json.loads(zf.read("marineaqua-staging-build.json").decode("utf-8"))
+        commit = os.environ.get("MARINEAQUA_DEPLOY_COMMIT", "")
+        if (manifest.get("branch") != "master" or manifest.get("commit") != commit
+                or not re.fullmatch(r"[0-9a-f]{40}", commit)
+                or manifest.get("target") != client_host):
+            raise ValueError("Unsigned or mismatched Marine Aqua production provenance")
         if "server/entry.mjs" not in zf.namelist():
             raise ValueError("Deployment ZIP is missing Astro server entry")
         if "client/index.html" not in zf.namelist():
@@ -245,13 +327,58 @@ def main():
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             sha.update(chunk)
     expected = sha.hexdigest()
-    result = signed_post(backend + "/marineaqua-unzip.php", token, {
+    unpack_body = {
         "action": "unpack", **common, "sha256": expected,
-    }, 180)
+    }
+
+    chunk_ticket_path = Path("source/.marineaqua-ftps-chunks.json")
+    if chunk_ticket_path.is_file() and not chunk_ticket_path.is_symlink():
+        chunk_ticket = json.loads(chunk_ticket_path.read_text(encoding="utf-8"))
+        chunk_count = chunk_ticket.get("chunk_count") if isinstance(chunk_ticket, dict) else None
+        chunk_sizes = chunk_ticket.get("chunk_sizes") if isinstance(chunk_ticket, dict) else None
+        if (chunk_ticket.get("format") != 1
+                or chunk_ticket.get("transport") != "ftps_chunks_v1"
+                or chunk_ticket.get("sha256") != expected
+                or type(chunk_count) is not int or not 2 <= chunk_count <= 8
+                or not isinstance(chunk_sizes, list) or len(chunk_sizes) != chunk_count
+                or any(type(size) is not int or size <= 0 or size > 67108864 for size in chunk_sizes)
+                or sum(chunk_sizes) != archive.stat().st_size):
+            raise RuntimeError("Invalid local FTPS chunk ticket")
+        unpack_body.update({
+            "transport": "ftps_chunks_v1",
+            "chunk_count": chunk_count,
+            "chunk_sizes": chunk_sizes,
+        })
+
+    ticket_path = Path("source/.marineaqua-prepared-reuse.json")
+    if ticket_path.is_file() and not ticket_path.is_symlink():
+        ticket = json.loads(ticket_path.read_text(encoding="utf-8"))
+        prepare_id = ticket.get("prepare_id") if isinstance(ticket, dict) else None
+        if (ticket.get("format") != 1 or not isinstance(prepare_id, str)
+                or not re.fullmatch(r"[0-9a-f]{32}", prepare_id)):
+            raise RuntimeError("Invalid local prepared reuse ticket")
+        unpack_body["prepare_id"] = prepare_id
+
+    result = signed_post(backend + "/marineaqua-unzip.php", token, unpack_body, 180)
     if (result.get("host") != client_host or result.get("target") != ftp_target
-            or result.get("sha256") != expected or result.get("files_activated", 0) < 2):
+            or result.get("sha256") != expected or result.get("files_activated", 0) < 2
+            or result.get("rollback_backup_retained") is not True):
         raise RuntimeError("Unzip response did not match the uploaded deployment package")
     print("SIGNED_UNZIP_SUCCESS: target=%s files=%s" % (ftp_target, result["files_activated"]))
+    if ticket_path.exists() or ticket_path.is_symlink():
+        ticket_path.unlink()
+    if chunk_ticket_path.exists() or chunk_ticket_path.is_symlink():
+        chunk_ticket_path.unlink()
+    timings = result.get("timings_ms")
+    required = ("bootstrap", "auth_target_lock", "archive_sha256", "zip_extract",
+                "image_restore", "static_restore", "sitemap_activate", "cleanup")
+    if isinstance(timings, dict) and all(type(timings.get(k)) is int
+            and 0 <= timings[k] <= 240000 for k in required):
+        selected = {k: timings[k] for k in required}
+        for optional in ("chunk_merge", "backup_retain"):
+            if type(timings.get(optional)) is int and 0 <= timings[optional] <= 240000:
+                selected[optional] = timings[optional]
+        print("MARINE_ACTIVATE_PHP_MS " + json.dumps(selected, sort_keys=True))
 
 
 if __name__ == "__main__":
@@ -260,3 +387,4 @@ if __name__ == "__main__":
     except Exception as exc:
         print("::error::Signed unzip failed: %s" % exc, file=sys.stderr)
         sys.exit(1)
+

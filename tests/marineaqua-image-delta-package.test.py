@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline MARINE AQUA delta package checks; never connects to hosting."""
+"""Offline MARINEAQUA delta package checks; never connects to hosting."""
 import hashlib
 import json
 import os
@@ -14,7 +14,7 @@ def sha(value):
     return hashlib.sha256(value).hexdigest()
 
 class DeltaTest(unittest.TestCase):
-    def test_oversized_marker_keeps_full_zip_bytes(self):
+    def test_large_image_manifest_keeps_delta_and_omits_unchanged_images(self):
         cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as place:
             os.chdir(place)
@@ -23,13 +23,16 @@ class DeltaTest(unittest.TestCase):
                 root.mkdir(parents=True)
                 files = {}
                 for index in range(2100):
-                    name = 'image-%04d-' % index + 'x' * 218 + '.webp'
-                    (root / name).write_bytes(b'x')
-                    files[name] = {'size': 1, 'sha256': sha(b'x')}
+                    name = 'image-%04d.webp' % index
+                    data = str(index).encode('ascii')
+                    (root / name).write_bytes(data)
+                    files[name] = {'size': len(data), 'sha256': sha(data)}
                 Path('.marineaqua-remote-image-manifest.json').write_text(json.dumps({'images': files}))
                 MODULE['main']()
-                self.assertFalse(Path('deploy/marineaqua-image-delta.json').exists())
-                self.assertEqual(len(list(root.iterdir())), len(files))
+                marker = json.loads(Path('deploy/marineaqua-image-delta.json').read_text())
+                self.assertEqual(len(marker['files']), len(files))
+                self.assertEqual(len(marker['reuse']), len(files))
+                self.assertEqual(len(list(root.iterdir())), 0)
             finally:
                 os.chdir(cwd)
 
@@ -61,3 +64,4 @@ class DeltaTest(unittest.TestCase):
                 os.chdir(cwd)
 if __name__ == '__main__':
     unittest.main()
+
