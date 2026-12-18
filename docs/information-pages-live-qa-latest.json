@@ -64,6 +64,6 @@
       "error": "page.goto: net::ERR_CERT_COMMON_NAME_INVALID at https://marine-aqua.io.vn/thoi-gian-ban-hang\nCall log:\n  - navigating to \"https://marine-aqua.io.vn/thoi-gian-ban-hang\", waiting until \"domcontentloaded\"\n"
     }
   ],
-  "run_id": "50234332986",
+  "run_id": "50234898555",
   "job_outcome": "failure"
 }
