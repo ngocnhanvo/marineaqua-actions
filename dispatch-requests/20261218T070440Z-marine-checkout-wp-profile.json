@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_CHECKOUT_PROFILE"
+  },
+  "source_sha": "0458cb578e5d35c8f65f7e6bb8c03a82d88aec83",
+  "reason": "Release WordPress-only checkout performance profile and validate live gateway parity",
+  "request_id": "20261218T070440Z-marine-checkout-wp-profile"
+}
