@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "4fcb4ecd3f85e073276326bb3215b5466a1c8f89",
+  "reason": "Deploy verified fast cart and checkout frontend without modifying WordPress",
+  "request_id": "20261218T072730Z-marine-astro-checkout"
+}
