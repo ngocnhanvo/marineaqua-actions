@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "source_sha": "1b1c27f2a1e5a0f09c52253c17ca4677a572ea7a",
+  "reason": "Restore cart item removal using CoCart's supported quantity update",
+  "request_id": "20261218T074751Z-marine-remove-cart-item",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  }
+}
