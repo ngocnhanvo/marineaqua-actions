@@ -19,6 +19,8 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ACTIONS_REPO = "ngocnhanvo/marineaqua-actions"
+# Production origin from the Marine Aqua project configuration, not Aqua Thanh Xuân.
+FRONTEND_DOMAIN = "marine-aqua.com"
 TARGETS = {
     "workflow_dispatch": {
         "workflow": "marineaqua-php-release.yml",
@@ -60,7 +62,7 @@ def valid_request(doc: object) -> dict:
             raise BridgeError("PHP workflow, branch or confirmation does not match the release contract")
     else:
         if (doc["event_type"] != "wp_trigger_build" or
-                doc["client_payload"] != {"site_domain": "marine-aqua.io.vn"}):
+                doc["client_payload"] != {"site_domain": FRONTEND_DOMAIN}):
             raise BridgeError("Astro production event and site domain must match exactly")
     return doc
 
@@ -141,7 +143,7 @@ class GitHub:
                 data={"ref": "main", "inputs": {"confirm": "DEPLOY_PHP"}})
         return self.api("POST", f"/repos/{ACTIONS_REPO}/dispatches",
             data={"event_type": "wp_trigger_build",
-                  "client_payload": {"site_domain": "marine-aqua.io.vn"}})
+                  "client_payload": doc["client_payload"]})
 
 
 def execute(doc: dict, gh: GitHub, *, sleeper=time.sleep) -> dict:

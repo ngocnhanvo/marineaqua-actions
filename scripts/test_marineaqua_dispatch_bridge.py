@@ -32,7 +32,7 @@ ASTRO = {
     "reason": "Deploy signed Astro build after the PHP pagination release",
     "request_id": "20261113T020000Z-astro-product-paging",
     "event_type": "wp_trigger_build",
-    "client_payload": {"site_domain": "marine-aqua.io.vn"},
+    "client_payload": {"site_domain": "marine-aqua.com"},
 }
 BEFORE = "a" * 40
 AFTER = "b" * 40
@@ -93,10 +93,22 @@ class BridgeTests(unittest.TestCase):
         for override in [
             {"event_type": "wrong"},
             {"client_payload": {"site_domain": "other.example"}},
-            {"client_payload": {"site_domain": "marine-aqua.io.vn", "extra": 1}},
+            {"client_payload": {"site_domain": "marine-aqua.io.vn"}},
+            {"client_payload": {"site_domain": "marine-aqua.com", "extra": 1}},
         ]:
             with self.subTest(override=override), self.assertRaises(BridgeError):
                 valid_request({**ASTRO, **override})
+
+    def test_dispatch_payload_preserves_verified_canonical_domain(self):
+        class Capture(bridge.GitHub):
+            def __init__(self):
+                self.data = None
+            def api(self, method, path, *, data=None, source=False):
+                self.data = (method, path, data)
+        gh = Capture()
+        gh.post(valid_request(ASTRO))
+        self.assertEqual(gh.data, ("POST", "/repos/ngocnhanvo/marineaqua-actions/dispatches",
+            {"event_type": "wp_trigger_build", "client_payload": {"site_domain": "marine-aqua.com"}}))
 
     def test_real_added_request_only(self):
         with tempfile.TemporaryDirectory() as tmp:
