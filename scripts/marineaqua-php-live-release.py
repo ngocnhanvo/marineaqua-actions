@@ -28,6 +28,7 @@ FILES = (
     "wp-content/mu-plugins/esc-seo-files.php",
     "wp-content/mu-plugins/marineaqua-product-sale-rest.php",
     "wp-content/themes/vibe-code-theme/inc/user/account-login.php",
+    "wp-content/themes/vibe-code-theme/inc/cart/cart_endpoint.php",
     "wp-content/themes/vibe-code-theme/inc/checkout/checkout_endpoint.php",
     "wp-content/themes/vibe-code-theme/inc/tools/payment-gateways.php",
     "wp-content/plugins/github-trigger/vcs-build-trigger.php",
@@ -45,7 +46,10 @@ scope = os.environ.get("MARINEAQUA_PHP_RELEASE_SCOPE", "DEPLOY_PHP")
 if scope == "DEPLOY_RECEIVER":
     FILES = FILES[:2]  # Protocol marker is unchanged; do not write unrelated WordPress files.
 elif scope == "DEPLOY_CHECKOUT_PROFILE":
-    FILES = ("wp-content/mu-plugins/disable-plugins-for-api.php",)
+    FILES = (
+        "wp-content/mu-plugins/disable-plugins-for-api.php",
+        "wp-content/themes/vibe-code-theme/inc/cart/cart_endpoint.php",
+    )
 elif scope != "DEPLOY_PHP":
     raise ValueError("Unknown Marine Aqua PHP release scope")
 raw = os.environ.get("FTP_SERVER", "").strip()

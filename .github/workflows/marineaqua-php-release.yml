@@ -43,6 +43,8 @@ jobs:
           set -euo pipefail
           php -l source-php/wp-content/mu-plugins/disable-plugins-for-api.php
           php source-php/tests/marineaqua-checkout-bootstrap-profile.test.php
+          php -l source-php/wp-content/themes/vibe-code-theme/inc/cart/cart_endpoint.php
+          php source-php/tests/marineaqua-cart-coupon-sync.test.php
           python3 -m py_compile scripts/marineaqua-php-live-release.py scripts/marineaqua-checkout-wp-read-probe.py
       - name: PHP syntax and project identity
         if: inputs.confirm == 'DEPLOY_PHP'
