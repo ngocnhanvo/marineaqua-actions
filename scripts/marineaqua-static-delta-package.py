@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Omit only unchanged Astro public HTML/CSS/JS/JSON, verified later by signed PHP.
 
-Never reuse server/ SSR, metadata, or mandatory client/index.html. If this
-server does not advertise static hashes, keep the complete static ZIP.
+Never reuse server/ SSR, metadata, mandatory client/index.html, or the
+release provenance marker. If this server does not advertise static hashes,
+keep the complete static ZIP.
 """
 import hashlib
 import json
@@ -12,15 +13,17 @@ import re
 
 SEGMENT = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*$")
 DIGEST = re.compile(r"^[0-9a-f]{64}$")
-EXTENSION = re.compile(r"\.(?:html|css|js|json)$")
+EXTENSION = re.compile(r"\.(?:html|css|js|json|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|eot|pdf)$")
 MAX_FILES = 5000
 MAX_TOTAL = 104857600
 MAX_SINGLE = 26214400
+MANDATORY_STATIC = {"marineaqua-staging-build.json"}
 
 
 def eligible(name):
     return (isinstance(name, str) and 0 < len(name) <= 240
-            and name != "index.html" and not name.startswith("images/")
+            and name != "index.html" and name not in MANDATORY_STATIC
+            and not name.startswith("images/")
             and EXTENSION.search(name) is not None
             and all(part not in (".", "..") and SEGMENT.fullmatch(part)
                     for part in name.split("/")))
@@ -48,7 +51,8 @@ def collect_local(root):
             return None
         rel = path.relative_to(root).as_posix()
         # Every file under images/ belongs to image delta, including JSON metadata.
-        if rel == "index.html" or rel.startswith("images/") or not EXTENSION.search(rel):
+        if (rel == "index.html" or rel in MANDATORY_STATIC
+                or rel.startswith("images/") or not EXTENSION.search(rel)):
             continue
         if not eligible(rel) or len(result) >= MAX_FILES:
             return None
@@ -62,13 +66,20 @@ def collect_local(root):
 
 def main():
     root = Path("deploy/client")
+    # The PHP static collector explicitly excludes the required provenance
+    # marker, as does collect_local(). It must stay ZIP-local but does not
+    # prevent safe reuse of independently verified static assets.
     signed_file = Path(".marineaqua-remote-image-manifest.json")
     if not signed_file.is_file():
         print("MARINEAQUA_STATIC_DELTA=FULL_ZIP no-signed-inventory")
         return
-    remote = json.loads(signed_file.read_text(encoding="utf-8")).get("static")
+    inventory = json.loads(signed_file.read_text(encoding="utf-8"))
+    remote = inventory.get("static")
     if remote is None:
         print("MARINEAQUA_STATIC_DELTA=FULL_ZIP php-static-not-supported")
+        return
+    if inventory.get("static_scope") != "exclude-images-v2-media":
+        print("MARINEAQUA_STATIC_DELTA=FULL_ZIP php-static-scope-not-verified")
         return
     if not isinstance(remote, dict):
         raise ValueError("Invalid signed static inventory")
@@ -102,10 +113,11 @@ def main():
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:
-            handle.write("- MARINE AQUA static delta: %d/%d unchanged HTML/CSS/JS/JSON, "
+            handle.write("- MARINEAQUA static delta: %d/%d unchanged public static/media/font files, "
                          "%d bytes omitted; PHP verifies restored staging.\n" %
                          (len(reuse), len(local), saved))
 
 
 if __name__ == "__main__":
     main()
+

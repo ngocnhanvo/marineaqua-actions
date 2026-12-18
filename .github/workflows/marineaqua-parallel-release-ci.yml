@@ -1,0 +1,34 @@
+name: Marine Aqua parallel release contracts (no deployment)
+on:
+  push:
+    branches: [parallel-release-validation]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/marineaqua-php
+          ref: 3622aa0c76b7a9d01737d91a2b28aab3f6c05a82
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: test-php
+          persist-credentials: false
+      - name: Verify PHP and Python signed receiver contracts without external traffic
+        run: |
+          set -euo pipefail
+          php -r 'exit(class_exists("ZipArchive") ? 0 : 1);'
+          php -l test-php/marineaqua-unzip.php
+          php -l test-php/marineaqua-image-delta.php
+          php test-php/tests/marineaqua-image-delta.php
+          php test-php/tests/marineaqua-static-delta.php
+          export MARINEAQUA_PHP_SOURCE="$PWD/test-php"
+          export PYTHONUNBUFFERED=1
+          for case in delta-roundtrip image-delta-package remote-unzip-manifest resumable-ftps static-delta-package signed-parallel-release; do
+            python3 "tests/marineaqua-$case.test.py"
+          done

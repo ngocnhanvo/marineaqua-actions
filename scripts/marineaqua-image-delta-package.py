@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package only modified Astro client/images for TEMPLATE's verified signed PHP v2.
+"""Package only modified Astro client/images for MARINEAQUA's verified signed PHP v2.
 
 No changes to Astro build, WordPress data/cache, SSR or full ZIP fallback.
 The manifest is populated from compiler output, never from guessed WP paths.
@@ -83,6 +83,9 @@ def main():
     payload = json.dumps({
         "format": 1, "files": local, "reuse": reused
     }, sort_keys=True, separators=(",", ":"))
+    # Large markers remain ZIP-private. The signed prepare step skips oversized
+    # HTTP payloads, and the existing PHP activator restores identical bytes
+    # from the verified live tree before the atomic swap.
     # Match the PHP v2 marker bound before removing any compiled bytes.
     if len(payload.encode("utf-8")) > 1048576:
         print("MARINEAQUA_IMAGE_DELTA=FULL_ZIP marker-size-limit")
@@ -99,10 +102,11 @@ def main():
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:
-            handle.write("- MARINE AQUA image delta: %d/%d reused, %d bytes omitted from ZIP; "
+            handle.write("- MARINEAQUA image delta: %d/%d reused, %d bytes omitted from ZIP; "
                          "signed PHP will verify before activation.\n" %
                          (len(reused), len(local), saved))
 
 
 if __name__ == "__main__":
     main()
+
