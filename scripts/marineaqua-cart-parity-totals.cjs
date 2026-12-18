@@ -62,8 +62,9 @@ const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:v
     const expected=totals(a,b);
     await page.waitForFunction(x=>document.querySelector('#summary-total')?.textContent.replace(/\D/g,'')===x, expected.total);
     assert.equal(number(await line.textContent()),a*460000);
-    assert.equal(number(await page.locator('#summary-subtotal').textContent()),a*506000+b*100000);
-    assert.equal(number(await page.locator('#summary-discount-total').textContent()),a*23000+b*5000);
+    assert.equal(number(await page.locator('#summary-subtotal').textContent()),Number(expected.subtotal));
+    assert.equal(number(await page.locator('#summary-tax-total').textContent()),Number(expected.total_tax));
+    assert.equal(number(await page.locator('#summary-discount-total').textContent()),Number(expected.discount_total));
    }
    await checkTotals(1,1);
    for(const [i,selector] of [`.btn-qty-plus[data-key="${ids[0]}"]`,`.btn-qty-minus[data-key="${ids[0]}"]`,`.btn-remove-item[data-key="${ids[1]}"]`].entries()){
