@@ -5,7 +5,7 @@ const product={_id:123,item_key:'diagnostic_item_key',itemName:{vi:'Sản phẩm
   quantity:{value:1},itemCurrency:{vi:'VND'},itemPriceCart:{vi:100000},totals:{subtotal:100000}};
 async function session(browser, viewport) {
  const ctx=await browser.newContext({serviceWorkers:'block', viewport});
- let cartCalls=0,gatewayCalls=0,orderRequests=0;
+ let cartCalls=0,gatewayCalls=0,orderRequests=0,removeCalls=0;
  let releaseCart,releaseGate;
  const cartGate=new Promise(r=>releaseCart=r),methodGate=new Promise(r=>releaseGate=r);
  const profile={state:{cartKey:key,items:[product],total:100000,subtotal:100000,discount_total:0,coupons:[]},version:0};
@@ -14,6 +14,12 @@ async function session(browser, viewport) {
  },{item:profile});
  await ctx.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());
+  if (req.method()==='POST' && url.origin===origin && url.pathname==='/api/cart/del') {
+   const data=req.postDataJSON();
+   assert.deepEqual(data,{cart_key:key,item_key:product.item_key});
+   removeCalls++;
+   return route.fulfill({json:{ok:true,data:{cart_key:key,items:[],totals:{total:0,subtotal:0},coupons:[]}}});
+  }
   if(req.method()!=='GET'&&req.method()!=='HEAD') {
    if(url.pathname==='/api/cart/checkout')orderRequests++;
    return route.abort();
@@ -31,7 +37,7 @@ async function session(browser, viewport) {
   }
   return route.continue();
  });
- return {ctx,releaseCart,releaseGate,counts:()=>({cartCalls,gatewayCalls,orderRequests})};
+ return {ctx,releaseCart,releaseGate,counts:()=>({cartCalls,gatewayCalls,orderRequests}),removed:()=>removeCalls};
 }
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -59,6 +65,10 @@ async function session(browser, viewport) {
    assert.ok(Math.abs(impact.shift)<=1.5,'cart rows moved during hydration');
    assert.equal(impact.sameNode,true,'unchanged quantity control was remounted');
    assert.equal(impact.navigations,1);
+   await cp.locator('#cart-list-container .btn-remove-item').click();
+   await cp.locator('#cart-empty-view').waitFor({state:'visible'});
+   assert.equal(cart.removed(),1);
+   console.log('MARINE_CART_REMOVE_BROWSER=PASS width='+width);
    assert.deepEqual(cart.counts(),{cartCalls:1,gatewayCalls:0,orderRequests:0});
    await cart.ctx.close();
   }
