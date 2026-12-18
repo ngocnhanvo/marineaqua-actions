@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "source_sha": "2a4344eae0bd9211f8b9730c406f5ff21036b278",
+  "reason": "Restore familiar Marine cart loader and prevent older Woo snapshots from resetting edits",
+  "request_id": "20261218T094141Z-marine-cart-parity",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  }
+}
