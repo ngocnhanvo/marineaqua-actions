@@ -150,6 +150,12 @@ class BridgeTests(unittest.TestCase):
                 self.assertEqual(result["run_id"], 42)
                 self.assertEqual(result["status"], "TARGET_RUN_SUCCESS_NOT_LIVE_QA")
 
+    def test_checkout_profile_scope_is_precise(self):
+        request = {**PHP, "inputs": {"confirm": "DEPLOY_CHECKOUT_PROFILE"}}
+        self.assertEqual(bridge.valid_request(request), request)
+        with self.assertRaises(bridge.BridgeError):
+            bridge.valid_request({**request, "inputs": {"confirm": "DEPLOY_CHECKOUT_PROFILE", "extra": "unsafe"}})
+
     def test_wrong_source_sha_refuses_post(self):
         gh = FakeGitHub("c" * 40, "workflow_dispatch")
         with self.assertRaisesRegex(BridgeError, "Source master changed"):

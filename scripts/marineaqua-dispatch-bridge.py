@@ -58,7 +58,7 @@ def valid_request(doc: object) -> dict:
         raise BridgeError("An exact, 40-character source_sha is required")
     if action == "workflow_dispatch":
         if (doc["workflow"] != TARGETS[action]["workflow"] or doc["ref"] != "main" or
-                doc["inputs"] not in ({"confirm": "DEPLOY_PHP"}, {"confirm": "DEPLOY_RECEIVER"})):
+                doc["inputs"] not in ({"confirm": "DEPLOY_PHP"}, {"confirm": "DEPLOY_RECEIVER"}, {"confirm": "DEPLOY_CHECKOUT_PROFILE"})):
             raise BridgeError("PHP workflow, branch or confirmation does not match the release contract")
     else:
         if (doc["event_type"] != "wp_trigger_build" or

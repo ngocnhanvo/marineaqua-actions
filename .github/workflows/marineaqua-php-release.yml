@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type DEPLOY_PHP or DEPLOY_RECEIVER for only the Astro receiver (no Astro build)'
+        description: 'Type DEPLOY_PHP, DEPLOY_RECEIVER, or DEPLOY_CHECKOUT_PROFILE (no Astro build)'
         required: true
         type: string
 permissions:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   wordpress-php:
-    if: github.repository == 'ngocnhanvo/marineaqua-actions' && (inputs.confirm == 'DEPLOY_PHP' || inputs.confirm == 'DEPLOY_RECEIVER')
+    if: github.repository == 'ngocnhanvo/marineaqua-actions' && (inputs.confirm == 'DEPLOY_PHP' || inputs.confirm == 'DEPLOY_RECEIVER' || inputs.confirm == 'DEPLOY_CHECKOUT_PROFILE')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -37,6 +37,13 @@ jobs:
           php source-php/tests/marineaqua-image-delta.php
           php source-php/tests/marineaqua-static-delta.php
           test "$(cat source-php/marineaqua-unzip-v2.ready)" = 'MARINEAQUA_ASTRO_UNZIP_PROTOCOL=2'
+      - name: Validate the exact Woo/CoCart bootstrap profile before touching production
+        if: inputs.confirm == 'DEPLOY_CHECKOUT_PROFILE'
+        run: |
+          set -euo pipefail
+          php -l source-php/wp-content/mu-plugins/disable-plugins-for-api.php
+          php source-php/tests/marineaqua-checkout-bootstrap-profile.test.php
+          python3 -m py_compile scripts/marineaqua-php-live-release.py scripts/marineaqua-checkout-wp-read-probe.py
       - name: PHP syntax and project identity
         if: inputs.confirm == 'DEPLOY_PHP'
         shell: bash

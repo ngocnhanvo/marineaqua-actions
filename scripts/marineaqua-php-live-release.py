@@ -14,6 +14,8 @@ from pathlib import Path
 import re
 import secrets
 import ssl
+import subprocess
+import sys
 from urllib.parse import urlsplit
 
 SOURCE = Path("source-php")
@@ -21,6 +23,7 @@ FILES = (
     "marineaqua-image-delta.php",
     "marineaqua-unzip.php",
     "marineaqua-unzip-v2.ready",
+    "wp-content/mu-plugins/disable-plugins-for-api.php",
     "wp-content/mu-plugins/esc-github-trigger-config.php",
     "wp-content/mu-plugins/esc-seo-files.php",
     "wp-content/mu-plugins/marineaqua-product-sale-rest.php",
@@ -41,6 +44,8 @@ FILES = (
 scope = os.environ.get("MARINEAQUA_PHP_RELEASE_SCOPE", "DEPLOY_PHP")
 if scope == "DEPLOY_RECEIVER":
     FILES = FILES[:2]  # Protocol marker is unchanged; do not write unrelated WordPress files.
+elif scope == "DEPLOY_CHECKOUT_PROFILE":
+    FILES = ("wp-content/mu-plugins/disable-plugins-for-api.php",)
 elif scope != "DEPLOY_PHP":
     raise ValueError("Unknown Marine Aqua PHP release scope")
 raw = os.environ.get("FTP_SERVER", "").strip()
@@ -70,6 +75,9 @@ if scope == "DEPLOY_PHP":
     trigger_php = (SOURCE / "wp-content/plugins/github-trigger/vcs-build-trigger.php").read_text()
     assert "VCS_GH_REPO" in trigger_php
     assert "nghiencuukhoahoc-actions" not in trigger_php
+
+if scope == "DEPLOY_CHECKOUT_PROFILE":
+    subprocess.run([sys.executable, "scripts/marineaqua-checkout-wp-read-probe.py", "before"], check=True, timeout=55)
 
 ftp=ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=25)
 id=secrets.token_hex(8)
@@ -135,6 +143,8 @@ try:
         entry["activated"]=True
         assert remote_hash(name)==digest, "FTP activation hash mismatch"
         print("MARINEAQUA_PHP_RELEASE installed="+rel+" sha256_verified=PASS")
+    if scope == "DEPLOY_CHECKOUT_PROFILE":
+        subprocess.run([sys.executable, "scripts/marineaqua-checkout-wp-read-probe.py", "after"], check=True, timeout=55)
     # Once every file is verified, cleanup must not unwind a complete release.
     for ent in processed:
         try:
