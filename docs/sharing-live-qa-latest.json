@@ -6,6 +6,6 @@
   "errors": [
     "page.goto: net::ERR_CERT_COMMON_NAME_INVALID at https://marine-aqua.io.vn/\nCall log:\n  - navigating to \"https://marine-aqua.io.vn/\", waiting until \"domcontentloaded\"\n"
   ],
-  "run_id": "50234332989",
+  "run_id": "50234898633",
   "outcome": "failure"
 }
