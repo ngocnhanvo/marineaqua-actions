@@ -369,24 +369,7 @@ jobs:
                   if required not in names:raise RuntimeError('Missing staged bundle file: '+required)
           print('PASS: ZIP contains dev server/client and provenance, no private environment file.')
           PY
-      - name: Verify Python FTPS transport (stdlib, no APT)
-        shell: bash
-        timeout-minutes: 1
-        run: |
-          set -euo pipefail
-          python3 -m py_compile actions-hub/scripts/marineaqua-ftps-upload.py
-          echo "PYTHON_FTPS_TRANSPORT=READY"
-      - name: Upload compiled staging archive by verified Python FTP-TLS
-        shell: bash
-        timeout-minutes: 7
-        run: |
-          set -euo pipefail
-          timeout --signal=TERM --kill-after=10s 360s python3 -u actions-hub/scripts/marineaqua-ftps-upload.py
-      - name: Verify provenance and activate staging bundle using signed PHP rollback
-        shell: bash
-        run: python3 actions-hub/scripts/marineaqua-remote-unzip.py unpack
-
-      - name: Save exact-lock node_modules after successful deploy
+      - name: Save exact-lock node_modules after successful Astro build
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
@@ -404,3 +387,21 @@ jobs:
         if: steps.astro_cache_after.outputs.save_required != 'true'
         shell: bash
         run: echo "MARINEAQUA_DOT_CACHE_SAVE=SKIPPED_UNCHANGED"
+
+      - name: Verify Python FTPS transport (stdlib, no APT)
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          python3 -m py_compile actions-hub/scripts/marineaqua-ftps-upload.py
+          echo "PYTHON_FTPS_TRANSPORT=READY"
+      - name: Upload compiled staging archive by verified Python FTP-TLS
+        shell: bash
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=10s 360s python3 -u actions-hub/scripts/marineaqua-ftps-upload.py
+      - name: Verify provenance and activate staging bundle using signed PHP rollback
+        shell: bash
+        run: python3 actions-hub/scripts/marineaqua-remote-unzip.py unpack
+
