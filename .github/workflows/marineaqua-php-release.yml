@@ -142,3 +142,25 @@ jobs:
           PY
 
 
+      - name: Verify Live Build handshake after receiver maintenance (no content writes)
+        if: inputs.confirm == 'DEPLOY_RECEIVER'
+        shell: bash
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+          SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
+          ASTRO_FTP_TARGET: /domains/marine-aqua.vn/public_html/
+        run: |
+          set -euo pipefail
+          marker_kind=$(python3 - <<'PY'
+          import json,re
+          from urllib.request import urlopen
+          with urlopen('https://marine-aqua.vn/marineaqua-staging-build.json', timeout=12) as response:
+              marker=json.load(response)
+          print('live' if re.fullmatch(r'[0-9]+[.][0-9]+', str(marker.get('release_id',''))) else 'legacy')
+          PY
+          )
+          if [ "$marker_kind" = live ]; then
+            python3 scripts/marineaqua-remote-unzip.py live-check
+          else
+            echo "Live Build frontend marker not verified; skipping receiver maintenance handshake"
+          fi
