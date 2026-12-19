@@ -31,6 +31,8 @@ FILES = (
     "wp-content/themes/vibe-code-theme/inc/cart/cart_endpoint.php",
     "wp-content/themes/vibe-code-theme/inc/checkout/checkout_endpoint.php",
     "wp-content/themes/vibe-code-theme/inc/tools/payment-gateways.php",
+    "wp-content/plugins/github-trigger/marine-build-queue.php",
+    "wp-content/plugins/github-trigger/vcs-hook.php",
     "wp-content/plugins/github-trigger/vcs-build-trigger.php",
     "wp-content/plugins/github-trigger/products/endpoint.php",
     "wp-content/plugins/github-trigger/vcs-build-trigger.js",

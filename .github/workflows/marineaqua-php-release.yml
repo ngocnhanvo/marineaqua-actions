@@ -65,6 +65,9 @@ jobs:
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
           php -l source-php/tests/visual-builder-product-columns.test.php
           php source-php/tests/visual-builder-product-columns.test.php
+          php -l source-php/wp-content/plugins/github-trigger/marine-build-queue.php
+          php -l source-php/wp-content/plugins/github-trigger/vcs-hook.php
+          php source-php/wp-content/plugins/github-trigger/tests/marine-live-queue-regression.php
           php -l source-php/wp-content/plugins/github-trigger/vcs-build-trigger.php
           php -l source-php/wp-content/mu-plugins/esc-github-trigger-config.php
           php -l source-php/wp-content/mu-plugins/esc-seo-files.php
@@ -92,6 +95,7 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           set -euo pipefail
+          git -C source-php log -1 --format='MARINEAQUA_PHP_SOURCE_SHA=%H'
           python3 scripts/marineaqua-php-live-release.py
       - name: Probe configured WordPress unzip ready marker (NO BUILD)
         shell: bash
