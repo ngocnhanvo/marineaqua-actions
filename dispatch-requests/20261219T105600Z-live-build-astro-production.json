@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "9b82ea89476b688b3a18a8a74205feb4406bc5e1",
+  "reason": "Publish the rehearsed native Live Build renderer and scoped serving. Feature remains off unless WordPress admin opts in.",
+  "request_id": "20261219T105600Z-live-build-astro-production"
+}
