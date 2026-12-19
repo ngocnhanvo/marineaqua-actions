@@ -22,14 +22,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/marineaqua-astro
-          ref: 61be06b121af3f57e2f524a0c9da36f771c4eb21
+          ref: 9b82ea89476b688b3a18a8a74205feb4406bc5e1
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: astro
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/marineaqua-php
-          ref: d2521da7297564508e12bc522608f1ed43d2286c
+          ref: bc873d3abb1747fad725e0504e3092f2314228da
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: wp
           persist-credentials: false
@@ -47,6 +47,11 @@ jobs:
           php wp/wp-content/plugins/github-trigger/tests/marine-live-spool-regression.php
           php wp/wp-content/plugins/github-trigger/tests/marine-live-queue-regression.php
           php wp/wp-content/plugins/github-trigger/tests/marine-live-setting-regression.php
+          php wp/wp-content/plugins/github-trigger/tests/marine-live-scope-regression.php
+          php wp/wp-content/plugins/github-trigger/tests/marine-live-publisher-regression.php
+          php -l wp/wp-content/plugins/github-trigger/marine-live-worker.php
+          php -l wp/marineaqua-unzip.php
+          bash -n /dev/null
           cd astro
           node --test scripts/marine-live-*.test.mjs
           pnpm install --frozen-lockfile --prefer-offline
@@ -62,3 +67,4 @@ jobs:
           pnpm run build-git
           node --check dist/server/entry.mjs
           node ../scripts/marineaqua-live-build-rehearsal.mjs
+          node ../scripts/marineaqua-live-worker-rehearsal.mjs
