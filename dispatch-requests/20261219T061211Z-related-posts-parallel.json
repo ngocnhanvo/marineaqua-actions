@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "cbaf8602fcb94aa484a4f100a7b9bcfd24e8a0e8",
+  "reason": "Marine Aqua server-rendered related posts fetched in parallel with the article; keep adjacent navigation separate",
+  "request_id": "20261219T061211Z-related-posts-parallel"
+}
