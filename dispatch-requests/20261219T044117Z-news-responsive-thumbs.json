@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "9762784ad2f6d920df8f92e453d81259a79b080e",
+  "reason": "Release verified responsive news cards without altering original article images.",
+  "request_id": "20261219T044117Z-news-responsive-thumbs"
+}
