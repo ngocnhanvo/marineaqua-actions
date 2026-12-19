@@ -1,0 +1,64 @@
+name: Marine Aqua Live Build render rehearsal (NO DEPLOY)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/marineaqua-live-build-rehearsal.yml'
+      - 'scripts/marineaqua-live-build-rehearsal.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: marineaqua-live-build-rehearsal
+  cancel-in-progress: false
+jobs:
+  rehearse:
+    if: github.repository == 'ngocnhanvo/marineaqua-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/marineaqua-astro
+          ref: 61be06b121af3f57e2f524a0c9da36f771c4eb21
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: astro
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/marineaqua-php
+          ref: d2521da7297564508e12bc522608f1ed43d2286c
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: wp
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: astro/pnpm-lock.yaml
+      - name: Run queue and renderer tests
+        run: |
+          php wp/wp-content/plugins/github-trigger/tests/marine-live-spool-regression.php
+          php wp/wp-content/plugins/github-trigger/tests/marine-live-queue-regression.php
+          php wp/wp-content/plugins/github-trigger/tests/marine-live-setting-regression.php
+          cd astro
+          node --test scripts/marine-live-*.test.mjs
+          pnpm install --frozen-lockfile --prefer-offline
+      - name: Rehearse published home render with local WordPress-authored ticket (no production writes)
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          set -euo pipefail
+          cd astro
+          trap 'rm -f .env' EXIT
+          umask 077
+          printf '%s\n' "$ENV_FILE" > .env
+          pnpm run build-git
+          node --check dist/server/entry.mjs
+          node ../scripts/marineaqua-live-build-rehearsal.mjs
