@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "0ca5bf2447ccef415dfb13c5be351d89ca6acb3c",
+  "reason": "Deploy the Marine Live Build WordPress worker default-off and signed receiver fence after local public-serving rehearsal.",
+  "request_id": "20261219T105350Z-live-build-php-production"
+}
