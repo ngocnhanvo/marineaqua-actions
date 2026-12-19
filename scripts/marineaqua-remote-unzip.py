@@ -101,8 +101,8 @@ def signed_post(endpoint, token, data, timeout):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("verify", "manifest", "prepare", "cleanup-previous", "unpack"):
-        raise ValueError("Usage: marineaqua-remote-unzip.py verify|manifest|prepare|cleanup-previous|unpack")
+    if len(sys.argv) != 2 or sys.argv[1] not in ("verify", "manifest", "prepare", "cleanup-previous", "unpack", "live-check"):
+        raise ValueError("Usage: marineaqua-remote-unzip.py verify|manifest|prepare|cleanup-previous|unpack|live-check")
     mode = sys.argv[1]
     config = os.environ["ENV_FILE"]
     client_url = env_value(config, "WC_URL_CLIENT")
@@ -147,6 +147,15 @@ def main():
         if Path("source").is_dir():
             Path("source/.marineaqua-live-epoch.json").write_text(json.dumps(epoch), encoding="utf-8")
         print("SIGNED_UNZIP_PREFLIGHT_OK: %s" % ftp_target)
+        return
+
+    if mode == "live-check":
+        result = signed_post(backend + "/marineaqua-unzip.php", token, {"action":"live_check", **common}, 25)
+        if (result.get("host") != client_host or result.get("target") != ftp_target
+                or result.get("live_ready") is not True or type(result.get("enabled")) is not bool
+                or not re.fullmatch(r"[0-9]+[.][0-9]+",str(result.get("release_id","")))):
+            raise RuntimeError("Invalid signed Marine Aqua Live Build readiness response")
+        print("MARINE_LIVE_RUNTIME_HANDSHAKE=PASS enabled="+str(result["enabled"]).lower())
         return
 
     if mode == "manifest":
