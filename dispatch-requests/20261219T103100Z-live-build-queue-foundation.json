@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "b01f4945399e029cb129e077be0ff37c5a9d0218",
+  "reason": "Protect coalesced pending IDs and record only completed deletions before adding Live Build.",
+  "request_id": "20261219T103100Z-live-build-queue-foundation"
+}
