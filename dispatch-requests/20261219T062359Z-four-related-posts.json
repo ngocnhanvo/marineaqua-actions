@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "3b3bbcd7a6517d3e1eaab096cdf0ea212a7d77af",
+  "reason": "Limit Marine Aqua related recommendations to four while preserving the existing order and navigation",
+  "request_id": "20261219T062359Z-four-related-posts"
+}
