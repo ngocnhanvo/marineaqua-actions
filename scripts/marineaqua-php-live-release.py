@@ -33,6 +33,11 @@ FILES = (
     "wp-content/themes/vibe-code-theme/inc/tools/payment-gateways.php",
     "wp-content/plugins/github-trigger/marine-build-queue.php",
     "wp-content/plugins/github-trigger/vcs-hook.php",
+    "wp-content/plugins/github-trigger/marine-live-setting.php",
+    "wp-content/plugins/github-trigger/marine-live-scope.php",
+    "wp-content/plugins/github-trigger/marine-live-spool.php",
+    "wp-content/plugins/github-trigger/marine-live-publish.php",
+    "wp-content/plugins/github-trigger/marine-live-worker.php",
     "wp-content/plugins/github-trigger/vcs-build-trigger.php",
     "wp-content/plugins/github-trigger/products/endpoint.php",
     "wp-content/plugins/github-trigger/vcs-build-trigger.js",
@@ -181,4 +186,5 @@ except BaseException as err:
 finally:
     try:ftp.quit()
     except Exception:ftp.close()
+
 

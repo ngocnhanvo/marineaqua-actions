@@ -220,13 +220,17 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os,re
+          import json,os,re
+          from pathlib import Path
+          epoch=json.loads(Path(".marineaqua-live-epoch.json").read_text())
           kept=[]
           for line in os.environ['ENV_FILE'].splitlines():
               m=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=',line)
-              if m and m.group(1) in ('WC_URL','WC_URL_CLIENT'):
+              if m and (m.group(1) in ('WC_URL','WC_URL_CLIENT') or (epoch is not None and m.group(1) in ('cacheProduct','cacheTablePress'))):
                   continue
               kept.append(line)
+          if epoch is not None:
+              kept.extend(['cacheProduct=false','cacheTablePress=false'])
           kept.append('WC_URL='+os.environ['MARINEAQUA_WP_ORIGIN'])
           kept.append('WC_URL_CLIENT='+os.environ['MARINEAQUA_CLIENT_ORIGIN'])
           with open('.env','w',encoding='utf8') as out:
@@ -375,10 +379,14 @@ jobs:
           echo "$(date +%s)" > deploy/pm2-reload.txt
           python3 - <<'PY'
           import json,os
+          from pathlib import Path
+          live_epoch=json.loads(Path('.marineaqua-live-epoch.json').read_text())
           sha=os.environ['MARINEAQUA_DEPLOY_COMMIT']
           with open('deploy/marineaqua-staging-build.json','w',encoding='utf8') as handle:
               json.dump({
                   'branch':'master','commit':sha,'target':os.environ['MARINEAQUA_CLIENT_HOST'],
+                  'live_epoch':live_epoch,
+                  'release_id':os.environ['GITHUB_RUN_ID']+'.'+os.environ['GITHUB_RUN_ATTEMPT'],
               },handle)
           PY
           # PHP uses the root copy for signed activation/rollback provenance.
@@ -524,4 +532,5 @@ jobs:
         run: |
           echo "MARINE_DOT_CACHE_SAVE=SKIPPED_UNCHANGED"
           echo "MARINE_NODE_MODULES_CACHE_HIT=${{ steps.node_modules_cache.outputs.cache-hit }}"
+
 

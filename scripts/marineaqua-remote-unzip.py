@@ -141,6 +141,11 @@ def main():
             raise RuntimeError("Remote WordPress unzip target does not match the verified FTP target")
         if result.get("parallel_release") != 1:
             raise RuntimeError("Marine Aqua parallel PHP receiver is not active")
+        epoch = result.get("live_epoch")
+        if epoch is not None and (not isinstance(epoch,str) or not re.fullmatch("[0-9a-f]{32}",epoch)):
+            raise RuntimeError("Invalid Live Build epoch from signed receiver")
+        if Path("source").is_dir():
+            Path("source/.marineaqua-live-epoch.json").write_text(json.dumps(epoch), encoding="utf-8")
         print("SIGNED_UNZIP_PREFLIGHT_OK: %s" % ftp_target)
         return
 
@@ -328,7 +333,7 @@ def main():
             sha.update(chunk)
     expected = sha.hexdigest()
     unpack_body = {
-        "action": "unpack", **common, "sha256": expected,
+        "action": "unpack", **common, "sha256": expected, "live_epoch": manifest.get("live_epoch"),
     }
 
     chunk_ticket_path = Path("source/.marineaqua-ftps-chunks.json")
@@ -387,4 +392,5 @@ if __name__ == "__main__":
     except Exception as exc:
         print("::error::Signed unzip failed: %s" % exc, file=sys.stderr)
         sys.exit(1)
+
 

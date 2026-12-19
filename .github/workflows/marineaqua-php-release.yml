@@ -68,6 +68,11 @@ jobs:
           php -l source-php/wp-content/plugins/github-trigger/marine-build-queue.php
           php -l source-php/wp-content/plugins/github-trigger/vcs-hook.php
           php source-php/wp-content/plugins/github-trigger/tests/marine-live-queue-regression.php
+          php -l source-php/wp-content/plugins/github-trigger/marine-live-worker.php
+          php source-php/wp-content/plugins/github-trigger/tests/marine-live-setting-regression.php
+          php source-php/wp-content/plugins/github-trigger/tests/marine-live-scope-regression.php
+          php source-php/wp-content/plugins/github-trigger/tests/marine-live-spool-regression.php
+          php source-php/wp-content/plugins/github-trigger/tests/marine-live-publisher-regression.php
           php -l source-php/wp-content/plugins/github-trigger/vcs-build-trigger.php
           php -l source-php/wp-content/mu-plugins/esc-github-trigger-config.php
           php -l source-php/wp-content/mu-plugins/esc-seo-files.php
@@ -135,4 +140,5 @@ jobs:
                   raise RuntimeError('Configured WP unzip readiness endpoint unavailable')
               time.sleep(3)
           PY
+
 
