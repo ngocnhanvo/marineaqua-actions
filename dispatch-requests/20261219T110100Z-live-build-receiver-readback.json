@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_RECEIVER"
+  },
+  "source_sha": "54dd2152d2cc4d0040ea7ef9efe84b2475059f01",
+  "reason": "Fix the signed readiness response protocol marker and verify the deployed Live Build runtime without another Astro build.",
+  "request_id": "20261219T110100Z-live-build-receiver-readback"
+}
