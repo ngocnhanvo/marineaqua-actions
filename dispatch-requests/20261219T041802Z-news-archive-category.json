@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "27c238e609286a3e89ebead8824f6e0a4123843b",
+  "reason": "Release the verified Marine Aqua news archive category lookup optimization.",
+  "request_id": "20261219T041802Z-news-archive-category"
+}
