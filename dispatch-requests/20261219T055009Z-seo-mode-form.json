@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "source_sha": "2a95985bbac24f74a74540873b383620c132b23e",
+  "reason": "Release Marine Aqua sitemap form fix; preserve stored XML and submit only active mode fields",
+  "request_id": "20261219T055009Z-seo-mode-form",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "ref": "main",
+  "workflow": "marineaqua-php-release.yml"
+}
