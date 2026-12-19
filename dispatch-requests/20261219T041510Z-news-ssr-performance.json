@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "d6d0983225d2519be59ab7055265dbfe1e601922",
+  "reason": "Release the verified Marine Aqua news SSR optimization on production.",
+  "request_id": "20261219T041510Z-news-ssr-performance"
+}
