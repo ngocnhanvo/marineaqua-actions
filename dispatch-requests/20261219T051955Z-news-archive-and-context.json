@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "fc04a4dab394dd75928976c1aa5b4e11a5e6b8d7",
+  "reason": "Release Marine archive single query and deferred article context.",
+  "request_id": "20261219T051955Z-news-archive-and-context"
+}
