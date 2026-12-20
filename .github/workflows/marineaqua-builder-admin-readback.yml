@@ -1,0 +1,31 @@
+name: Marine Aqua ESC Builder admin readback (no content changes)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/marineaqua-builder-admin-readback.yml'
+      - 'scripts/marineaqua-builder-admin-production.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  builder-admin:
+    if: github.repository == 'ngocnhanvo/marineaqua-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Open ESC Builder and inspect home_04 without saving production data
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/marineaqua-builder-admin-production.cjs
