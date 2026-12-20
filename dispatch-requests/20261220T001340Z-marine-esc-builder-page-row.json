@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "b2e69d7c0ab6f1f4401d71512505284d3bab463e",
+  "reason": "Replace the actual Pages Rewrite & Republish action with the exact-page ESC Builder shortcut, verified on PHP.",
+  "request_id": "20261220T001340Z-marine-esc-builder-page-row"
+}
