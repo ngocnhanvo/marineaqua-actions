@@ -29,5 +29,5 @@ jobs:
           GH_READ_TOKEN: ${{ github.token }}
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
-          RELEASE_REQUEST_SHA: 09865d02659f72dae54e611b6a45a2f7744dea3d
+          RELEASE_REQUEST_SHA: 0dc1b1e4c816ee171facecf46458022be624c303
         run: node scripts/marineaqua-esc-builder-row-qa.mjs
