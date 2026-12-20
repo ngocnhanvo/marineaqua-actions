@@ -7,6 +7,8 @@ const wp='https://admin.marine-aqua.vn';
   assert.ok(process.env.WP_ADMIN_USERNAME&&process.env.WP_ADMIN_PASSWORD,'Missing configured production QA account');
   const page=await browser.newPage({viewport:{width:1280,height:850}});
   page.setDefaultTimeout(20000);
+  const pageErrors=[];
+  page.on('pageerror',error=>pageErrors.push(String(error?.message||error).slice(0,170)));
   for(let retry=0;retry<2;retry++){
    await page.goto(wp+'/wp-login.php',{waitUntil:'domcontentloaded'});
    if(!page.url().includes('wp-login.php'))break;
@@ -23,6 +25,21 @@ const wp='https://admin.marine-aqua.vn';
   });
   await page.addInitScript(() => {
     window.__marineSelectionTrace=[];
+    window.__marineSkeletonTrace=[];
+    document.addEventListener('DOMContentLoaded',()=>{
+      const sidebar=document.querySelector('#esc-vb-sidebar');
+      if(!sidebar)return;
+      const snapshot=()=>{const node=document.getElementById('esc-vb-selection-skeleton');
+        if(!node)return;
+        const rect=node.getBoundingClientRect();
+        window.__marineSkeletonTrace.push({busy:sidebar.getAttribute('aria-busy'),
+          loading:sidebar.getAttribute('data-esc-vb-loading'),hidden:node.hidden,
+          display:getComputedStyle(node).display,visibility:getComputedStyle(node).visibility,
+          w:rect.width,h:rect.height,parent:node.parentElement?.id});
+      };
+      snapshot();
+      new MutationObserver(snapshot).observe(sidebar,{attributes:true,attributeFilter:['hidden','data-esc-vb-loading','aria-busy'],subtree:true});
+    },{once:true});
     window.addEventListener('message',event=>{
       if(event.source!==document.querySelector('#esc-vb-frame')?.contentWindow)return;
       if(['esc-vb-section','esc-vb-product-selected','esc-vb-ready'].includes(event.data?.type))
@@ -67,8 +84,27 @@ const wp='https://admin.marine-aqua.vn';
   try{
     await Promise.all([skeleton.waitFor({state:'visible',timeout:10000}),heading.click()]);
   }catch(error){
-    const trace=await page.evaluate(()=>window.__marineSelectionTrace.slice(-6));
-    console.log('MARINE_BUILDER_CLICK_DIAGNOSTIC='+JSON.stringify({trace,schemaReads,textReads}));
+    const trace=await page.evaluate(()=>{
+      const node=document.getElementById('esc-vb-selection-skeleton');
+      const tabs=[...document.scripts].filter(s=>s.text.includes('pendingSelectionLoads'));
+      const begin=typeof window.escVBSelectionBegin;
+      const method=typeof window.escVBSelectionCache;
+      function read(){
+        if(!node)return null;
+        const box=node.getBoundingClientRect(),css=getComputedStyle(node);
+        return {hidden:node.hidden,display:css.display,parent:node.parentElement?.id,
+          visibility:css.visibility, opacity:css.opacity,w:box.width,h:box.height,
+          loaded:node.parentElement?.getAttribute('data-esc-vb-loading')};
+      }
+      const idle=read();
+      const mark=window.escVBSelectionBegin?.('qa','Đang kiểm thử');
+      const manual=read();
+      window.escVBSelectionFinish?.(mark);
+      return {clicks:window.__marineSelectionTrace.slice(-5),loading:window.__marineSkeletonTrace.slice(-14),
+        begin,method,idle,manual,scriptCount:tabs.length,
+        scriptStatus:tabs.map(s=>({type:s.type,nonce:Boolean(s.nonce),early:s.text.slice(0,300)}))};
+    });
+    console.log('MARINE_BUILDER_CLICK_DIAGNOSTIC='+JSON.stringify({trace,schemaReads,textReads,pageErrors}));
     throw error;
   }
   assert.equal(await side.getAttribute('aria-busy'),'true');
