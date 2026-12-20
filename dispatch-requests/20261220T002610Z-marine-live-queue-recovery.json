@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "c007904b70fa7da7d06bd503574ae5e48e0de09e",
+  "reason": "Fix missing Live Build wake and bounded retry after failure, and enable scoped recovery of the existing home_04 queue entry.",
+  "request_id": "20261220T002610Z-marine-live-queue-recovery"
+}
