@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "b7c5cc3d0c3cb35b1280233f17bf0799e0a3da68",
+  "reason": "Authorized Marine Aqua ESC Builder admin UI repair and Aqua Thanh Xuan inspector improvements; PHP-only release and read-only browser QA",
+  "request_id": "20261220T020706Z-builder-admin"
+}
