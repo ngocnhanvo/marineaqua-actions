@@ -76,6 +76,7 @@ jobs:
           php -l source-php/wp-content/plugins/github-trigger/marine-live-worker.php
           php source-php/tests/marine-live-recovery-regression.php
           php source-php/tests/marine-live-resilience-regression.php
+          php source-php/tests/marine-live-stock-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/marine-live-setting-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/marine-live-scope-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/marine-live-spool-regression.php
@@ -180,6 +181,61 @@ jobs:
 
 
 
+
+      - name: Verify this stock fix through automatic Live Build (no CMS edits)
+        if: inputs.confirm == 'DEPLOY_PHP'
+        shell: bash
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+          SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
+          ASTRO_FTP_TARGET: /domains/marine-aqua.vn/public_html/
+          MARINE_LIVE_PROBE_PRODUCT: '82530'
+        run: |
+          set -euo pipefail
+          if [ "$(git -C source-php rev-parse HEAD)" != '373b3286e19a11c99048c2774ef53509d7d32eb0' ]; then exit 0; fi
+          python3 - <<'PY'
+          import json, os
+          from urllib.request import Request, urlopen
+          def read(url):
+              with urlopen(Request(url,headers={'Cache-Control':'no-cache'}),timeout=20) as r:
+                  return json.load(r)
+          row=read('https://admin.marine-aqua.vn/wp-json/wp/v2/product/82530?_fields=id,stock_status,class_list')
+          assert row.get('id') == 82530
+          actual=row.get('stock_status') or ('outofstock' if 'outofstock' in row.get('class_list',[]) else '')
+          assert actual=='outofstock','The owner has since changed product stock; no production data changed by test'
+          marker=read('https://marine-aqua.vn/marineaqua-staging-build.json')
+          with open(os.environ['RUNNER_TEMP']+'/marine-stock-marker.json','w') as f:
+              json.dump([marker['release_id'],marker['commit']],f)
+          PY
+          python3 scripts/marineaqua-remote-unzip.py live-auto-probe
+          python3 - <<'PY'
+          import json, os, re, time
+          from urllib.request import Request, urlopen
+          base='https://marine-aqua.vn'
+          slug='a-elements-bo-sung-vi-luong-cho-be-ca-canh-bien-1000ml-tropic-marin'
+          def read(url):
+              with urlopen(Request(url,headers={'Cache-Control':'no-cache'}),timeout=20) as r:
+                  return r.read().decode()
+          def visible(path):
+              html=read(base+path)
+              before=html.index('data-esc-source-table="home_04"')
+              after=html.index('data-esc-source-table="home_05"',before)
+              card=re.search(r'href="/san-pham/'+re.escape(slug)+r'"[^>]*>(.*?)</a>',html[before:after],re.S)
+              return bool(card and 'Hết hàng' in card.group(1))
+          for attempt in range(8):
+              if all(visible(path) for path in ('/','/trang-chu')):
+                  break
+              time.sleep(3)
+          else:
+              raise RuntimeError('A-Elements 1000 mL stock badge missing in the public Tropic-Marin cards')
+          catalog=json.loads(read(base+'/data/cms-products.json'))
+          row=next(x for x in catalog if int(x['_id'])==82530)
+          assert row['stockStatus']['vi']=='outofstock'
+          marker=json.loads(read(base+'/marineaqua-staging-build.json'))
+          with open(os.environ['RUNNER_TEMP']+'/marine-stock-marker.json') as f:
+              assert [marker['release_id'],marker['commit']]==json.load(f)
+          print('MARINE_STOCK_PUBLIC=PASS id=82530 home_04 / and /trang-chu and catalog; no Full Build or CMS edits')
+          PY
 
   builder-browser-readback:
     needs: wordpress-php

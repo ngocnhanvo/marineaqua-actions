@@ -161,7 +161,17 @@ def main():
     if mode == "live-auto-probe":
         begin=time.monotonic()
         endpoint=backend+"/marineaqua-unzip.php"
-        started=signed_post(endpoint,token,{"action":"live_worker_probe_submit",**common},25)
+        product_id=os.environ.get("MARINE_LIVE_PROBE_PRODUCT","")
+        submit={"action":"live_worker_probe_submit",**common}
+        if product_id:
+            if not re.fullmatch("[1-9][0-9]{0,14}",product_id):
+                raise RuntimeError("Invalid published product probe ID")
+            submit.update(action="live_product_probe_submit",product_id=int(product_id))
+        for attempt in range(5):
+            started=signed_post(endpoint,token,submit,25)
+            if started.get("result")!="queue-busy" or not product_id:
+                break
+            time.sleep(3)
         if started.get("result")!="queued" or not re.fullmatch("[a-f0-9-]{36}",str(started.get("event",""))):
             raise RuntimeError("Production automatic probe not queued: "+str(started.get("result")))
         accepted=time.monotonic()
