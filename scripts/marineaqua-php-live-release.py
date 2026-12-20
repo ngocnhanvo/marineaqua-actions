@@ -26,6 +26,7 @@ FILES = (
     "wp-content/mu-plugins/disable-plugins-for-api.php",
     "wp-content/mu-plugins/esc-github-trigger-config.php",
     "wp-content/mu-plugins/esc-seo-files.php",
+    "wp-content/mu-plugins/esc-visual-builder-page-shortcut.php",
     "wp-content/mu-plugins/marineaqua-product-sale-rest.php",
     "wp-content/themes/vibe-code-theme/inc/user/account-login.php",
     "wp-content/themes/vibe-code-theme/inc/cart/cart_endpoint.php",
