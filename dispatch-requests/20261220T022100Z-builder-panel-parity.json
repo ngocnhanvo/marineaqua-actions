@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "5a853d5b1ffdb133de1de67583cedd90751d9e14",
+  "reason": "Authorized Aqua-style ESC Builder admin inspector layout, click disclosure and selection skeleton; no Astro release or CMS content changes",
+  "request_id": "20261220T022100Z-builder-panel-parity"
+}
