@@ -101,8 +101,8 @@ def signed_post(endpoint, token, data, timeout):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("verify", "manifest", "prepare", "cleanup-previous", "unpack", "live-check"):
-        raise ValueError("Usage: marineaqua-remote-unzip.py verify|manifest|prepare|cleanup-previous|unpack|live-check")
+    if len(sys.argv) != 2 or sys.argv[1] not in ("verify", "manifest", "prepare", "cleanup-previous", "unpack", "live-check", "live-reconcile-table"):
+        raise ValueError("Usage: marineaqua-remote-unzip.py verify|manifest|prepare|cleanup-previous|unpack|live-check|live-reconcile-table")
     mode = sys.argv[1]
     config = os.environ["ENV_FILE"]
     client_url = env_value(config, "WC_URL_CLIENT")
@@ -156,6 +156,19 @@ def main():
                 or not re.fullmatch(r"[0-9]+[.][0-9]+",str(result.get("release_id","")))):
             raise RuntimeError("Invalid signed Marine Aqua Live Build readiness response")
         print("MARINE_LIVE_RUNTIME_HANDSHAKE=PASS enabled="+str(result["enabled"]).lower())
+        return
+
+    if mode == "live-reconcile-table":
+        table=os.environ.get("MARINE_PENDING_ESC_TABLE","")
+        if not re.fullmatch("[a-z0-9_-]{1,80}",table):
+            raise RuntimeError("Invalid operator-selected ESC Table")
+        result=signed_post(backend + "/marineaqua-unzip.php",token,{"action":"live_reconcile_pending_table","table":table,**common},65)
+        if result.get("host")!=client_host or result.get("target")!=ftp_target:
+            raise RuntimeError("Unexpected signed Live Build response")
+        print("MARINE_LIVE_RECONCILE table=%s cron_due=%s cron_locked=%s result=%s reason=%s" %
+            (table,result.get("cron_due"),result.get("cron_locked"),result.get("result"),result.get("recovery_reason","")))
+        if result.get("result") not in ("published","empty"):
+            raise RuntimeError("The selected pending table did not publish")
         return
 
     if mode == "manifest":
@@ -401,5 +414,6 @@ if __name__ == "__main__":
     except Exception as exc:
         print("::error::Signed unzip failed: %s" % exc, file=sys.stderr)
         sys.exit(1)
+
 
 

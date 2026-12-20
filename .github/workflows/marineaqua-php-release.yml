@@ -69,6 +69,7 @@ jobs:
           php -l source-php/wp-content/plugins/github-trigger/vcs-hook.php
           php source-php/wp-content/plugins/github-trigger/tests/marine-live-queue-regression.php
           php -l source-php/wp-content/plugins/github-trigger/marine-live-worker.php
+          php source-php/tests/marine-live-recovery-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/marine-live-setting-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/marine-live-scope-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/marine-live-spool-regression.php
@@ -166,3 +167,4 @@ jobs:
           else
             echo "Live Build frontend marker not verified; skipping receiver maintenance handshake"
           fi
+
