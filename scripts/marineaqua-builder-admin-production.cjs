@@ -158,6 +158,36 @@ const wp='https://admin.marine-aqua.vn';
   assert.equal(await dialog.locator('#esc-vb-item-confirm').isEnabled(),true);
   await dialog.getByRole('button',{name:'Hủy',exact:true}).click();
   await dialog.waitFor({state:'hidden'});
+  // An actual cross-origin Preview must paint the right card and release
+  // the mark on both dismissal paths without a delete REST request.
+  await page.setViewportSize({width:1280,height:850});
+  await page.route(url=>url.pathname.endsWith('/esc-builder/v1/delete-item')||
+    url.searchParams.get('rest_route')==='/esc-builder/v1/delete-item',r=>r.abort());
+  let product=section.locator('[data-esc-builder-product-id="82571"]:visible').first();
+  if(!await product.count())product=section.locator('[data-esc-builder-product-id]:visible').first();
+  await product.waitFor();
+  const key=await product.getAttribute('data-esc-builder-product-id');
+  const remove=page.locator('#esc-vb-item-delete');
+  const removal=page.locator('#esc-vb-item-delete-dialog');
+  for(const escape of [false,true]){
+    await product.click();
+    await remove.click();
+    await removal.getByText('Item viền đỏ là item sẽ bị xóa.',{exact:true}).waitFor();
+    const mark=frame.locator('[data-esc-vb-item-source]:visible');
+    await mark.waitFor({state:'visible'});
+    assert.equal(await mark.count(),1);
+    assert.equal(await mark.getAttribute('data-esc-builder-product-id'),key);
+    assert.equal(await mark.evaluate(el=>getComputedStyle(el).outlineColor),'rgb(220, 38, 38)');
+    assert.equal(await removal.locator('#esc-vb-item-delete-confirm').isEnabled(),true);
+    const box=await removal.boundingBox();
+    assert.ok(box&&box.x+box.width>1200&&box.y+box.height>800,'Delete dialog should sit in the corner');
+    if(escape)await page.keyboard.press('Escape');
+    else await removal.getByRole('button',{name:'Hủy',exact:true}).click();
+    await removal.waitFor({state:'hidden'});
+    await mark.waitFor({state:'hidden'});
+    assert.equal(await frame.locator('html[data-esc-vb-item-picking]').count(),0);
+  }
+  console.log('MARINE_DELETE_MARK_PRODUCTION=PASS red outline on the exact item, Hủy and Escape clear, no delete');
   assert.deepEqual(mutations,[]);
   console.log('MARINE_BUILDER_PRODUCTION=PASS home_04 search, 3 viewports, select/cancel, skeleton on actual cold click, cached click, Aqua inspector ordering, no CMS writes');
   console.log(`MARINE_BUILDER_TIMING shell_ms=${shell} preview_visible_ms=${preview}`);

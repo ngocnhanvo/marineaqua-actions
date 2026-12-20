@@ -79,7 +79,7 @@ const makeItem = i => '<button class="button">' + 'Bacter Clean M làm sạch v�
           status:422,json:{code:'item_not_repeater',message:'Section này không phải danh sách item.'}});
         schemas++;
         return route.fulfill({json:{table_id:'home_04',source_api:'Product',can_add:true,version:'v1',count:4,
-          rows:[],row_hashes:['1','2','3','4'],items:[{key:'11'},{key:'12'},{key:'13'},{key:'14'}],
+          rows:[],row_hashes:['1','2','3','4'].map(x=>x.repeat(64)),items:[{key:'11'},{key:'12'},{key:'13'},{key:'14'}],
           fields:[{name:'key',label:'key',type:'text'}]}});
       }
       if(url.pathname==='/editable-text'){
@@ -126,6 +126,34 @@ const makeItem = i => '<button class="button">' + 'Bacter Clean M làm sạch v�
     await loader.waitFor({state:'visible'});
     await modal.locator('#esc-vb-item-delete').waitFor({state:'visible'});
     assert.equal(await textEditor.isHidden(),true,'Product click exposes item operations, not wrapper text');
+    await modal.evaluate(()=>{
+      window.deletePreviewMarks=[];
+      document.querySelector('iframe').contentWindow.postMessage=(msg,origin)=>{
+        if(msg.type.startsWith('esc-vb-item-pick-'))window.deletePreviewMarks.push({msg,origin});
+      };
+    });
+    const deleteDialog=modal.locator('#esc-vb-item-delete-dialog');
+    const deleteButton=modal.locator('#esc-vb-item-delete');
+    await deleteButton.click();
+    await deleteDialog.locator('#esc-vb-item-delete-confirm:enabled').waitFor();
+    let marks=await modal.evaluate(()=>window.deletePreviewMarks);
+    assert.equal(marks.length,1,'One red item preview mark when confirming removal');
+    assert.equal(marks[0].origin,locate);
+    assert.equal(marks[0].msg.type,'esc-vb-item-pick-start');
+    assert.equal(marks[0].msg.productIds[marks[0].msg.sourceRow],'11');
+    await emit({type:'esc-vb-item-pick-ready',tableId:'home_04',requestId:marks[0].msg.requestId,matched:true});
+    await deleteDialog.getByText('Item viền đỏ là item sẽ bị xóa.',{exact:true}).waitFor();
+    await deleteDialog.getByRole('button',{name:'Hủy',exact:true}).click();
+    await deleteDialog.waitFor({state:'hidden'});
+    marks=await modal.evaluate(()=>window.deletePreviewMarks);
+    assert.equal(marks.at(-1).msg.type,'esc-vb-item-pick-clear');
+    await deleteButton.click();
+    await deleteDialog.locator('#esc-vb-item-delete-confirm:enabled').waitFor();
+    await modal.keyboard.press('Escape');
+    await deleteDialog.waitFor({state:'hidden'});
+    marks=await modal.evaluate(()=>window.deletePreviewMarks);
+    assert.equal(marks.at(-1).msg.type,'esc-vb-item-pick-clear');
+    assert.equal(writes.length,0,'Opening, cancelling and Escape never delete content');
     await section('home_04',{field:'section_title',row:'section',renderedVersion:'txt-v1'});
     await loader.waitFor({state:'visible'});
     await textEditor.waitFor({state:'visible'});
