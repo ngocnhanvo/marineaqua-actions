@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "078d24ab5e8f115b075451aca0b8058cf6b5e40f",
+  "reason": "Keep Marine Aqua right panel skeleton perceptible on an uncached selection, then verify real painted frame without CMS writes",
+  "request_id": "20261220T023100Z-builder-skeleton-paint"
+}
