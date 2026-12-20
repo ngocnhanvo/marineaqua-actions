@@ -54,6 +54,8 @@ const makeItem = i => '<button class="button">' + 'Bacter Clean M làm sạch v�
       window.escVBSelectionReset('text');
       const stillBusy=busy()&&hidden()&&!window.escVBSelectionFinish(b);
       window.escVBSelectionFinish(a);
+      const remainsVisibleOnFastRead=busy()&&hidden();
+      await new Promise(resolve=>setTimeout(resolve,240));
       const finished=!busy()&&!hidden();
       const cache=window.escVBSelectionCache;
       let readCount=0;
@@ -61,9 +63,9 @@ const makeItem = i => '<button class="button">' + 'Bacter Clean M làm sạch v�
       const parallel=await Promise.all([cache.load('item:home_04',read),cache.load('item:home_04',read)]);
       window.dispatchEvent(new CustomEvent('esc-vb-source-changed',{detail:{tableId:'home_04'}}));
       const afterWrite=await cache.load('item:home_04',read);
-      return {start,stillBusy,finished,parallel,afterWrite};
+      return {start,stillBusy,remainsVisibleOnFastRead,finished,parallel,afterWrite};
     });
-    assert.deepEqual(counts,{start:true,stillBusy:true,finished:true,parallel:[1,1],afterWrite:2});
+    assert.deepEqual(counts,{start:true,stillBusy:true,remainsVisibleOnFastRead:true,finished:true,parallel:[1,1],afterWrite:2});
     const modal=page; await modal.setViewportSize({width:800,height:737}); modal.setDefaultTimeout(8000);
     modal.on("pageerror", e=>console.error("FIXTURE_PAGE_ERROR",e.stack));
     const writes=[];

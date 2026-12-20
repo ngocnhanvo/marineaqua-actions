@@ -29,16 +29,19 @@ const wp='https://admin.marine-aqua.vn';
     document.addEventListener('DOMContentLoaded',()=>{
       const sidebar=document.querySelector('#esc-vb-sidebar');
       if(!sidebar)return;
-      const snapshot=()=>{const node=document.getElementById('esc-vb-selection-skeleton');
+      const snapshot=(stage='mutation')=>{const node=document.getElementById('esc-vb-selection-skeleton');
         if(!node)return;
         const rect=node.getBoundingClientRect();
-        window.__marineSkeletonTrace.push({busy:sidebar.getAttribute('aria-busy'),
+        window.__marineSkeletonTrace.push({stage,t:performance.now(),busy:sidebar.getAttribute('aria-busy'),
+          controlsHidden:getComputedStyle(document.getElementById('esc-vb-section-order-panel')).display==='none',
           loading:sidebar.getAttribute('data-esc-vb-loading'),hidden:node.hidden,
           display:getComputedStyle(node).display,visibility:getComputedStyle(node).visibility,
           w:rect.width,h:rect.height,parent:node.parentElement?.id});
+        if(stage==='mutation'&&!node.hidden&&rect.height>0)
+          requestAnimationFrame(()=>snapshot('frame'));
       };
       snapshot();
-      new MutationObserver(snapshot).observe(sidebar,{attributes:true,attributeFilter:['hidden','data-esc-vb-loading','aria-busy'],subtree:true});
+      new MutationObserver(()=>snapshot()).observe(sidebar,{attributes:true,attributeFilter:['hidden','data-esc-vb-loading','aria-busy'],subtree:true});
     },{once:true});
     window.addEventListener('message',event=>{
       if(event.source!==document.querySelector('#esc-vb-frame')?.contentWindow)return;
@@ -82,7 +85,9 @@ const wp='https://admin.marine-aqua.vn';
   const refresh=page.locator('#esc-vb-refresh-section');
   assert.equal(schemaReads,0);
   try{
-    await Promise.all([skeleton.waitFor({state:'visible',timeout:10000}),heading.click()]);
+    await heading.click();
+    await page.waitForFunction(()=>window.__marineSkeletonTrace.some(s=>s.stage==='frame'&&
+      s.busy==='true'&&!s.hidden&&s.display==='block'&&s.w>0&&s.h>0&&s.controlsHidden),{},{timeout:12000});
   }catch(error){
     const trace=await page.evaluate(()=>{
       const node=document.getElementById('esc-vb-selection-skeleton');
@@ -107,8 +112,6 @@ const wp='https://admin.marine-aqua.vn';
     console.log('MARINE_BUILDER_CLICK_DIAGNOSTIC='+JSON.stringify({trace,schemaReads,textReads,pageErrors}));
     throw error;
   }
-  assert.equal(await side.getAttribute('aria-busy'),'true');
-  assert.ok(await order.isHidden()&&await editor.isHidden(),'Only skeleton is visible while waiting');
   const newItem=page.locator('#esc-vb-item-new');
   await newItem.waitFor({state:'visible'});
   await skeleton.waitFor({state:'hidden'});
@@ -123,8 +126,15 @@ const wp='https://admin.marine-aqua.vn';
   assert.deepEqual(buttonOrder,['esc-vb-section-order-open','esc-vb-refresh-section']);
   if(!selection.field)assert.equal(textReads,0,'No editable-text request for a generic selection');
   assert.equal(schemaReads,1);
-  await heading.click();
+  const warmTrace=await page.evaluate(()=>window.__marineSkeletonTrace.length);
+  // Select the background of the same mounted section, not its editable title.
+  await section.dispatchEvent('click');
+  await page.waitForFunction(()=>window.__marineSelectionTrace.some(m=>m.type==='esc-vb-section'&&
+    m.table==='home_04'&&!m.field));
   assert.ok(await skeleton.isHidden(),'Known section should render instantly from the selection cache');
+  assert.ok(await editor.isHidden(),'Selecting a section should close the explicit text editor');
+  const warmLoading=await page.evaluate(from=>window.__marineSkeletonTrace.slice(from).some(s=>s.busy==='true'),warmTrace);
+  assert.equal(warmLoading,false);
   assert.equal(schemaReads,1,'Repeated click should reuse canonical schema within the current session');
   await newItem.click();
   const dialog=page.locator('#esc-vb-item-dialog');
