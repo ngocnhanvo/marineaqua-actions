@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "e33b104a98cad737b0d7f01dde3aa33ecaa67c82",
+  "reason": "Add an exact red delete preview outline without changing the delete endpoint, public site or CMS data",
+  "request_id": "20261220T035600Z-builder-delete-preview-outline"
+}
