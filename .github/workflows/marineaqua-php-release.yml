@@ -16,6 +16,8 @@ jobs:
     if: github.repository == 'ngocnhanvo/marineaqua-actions' && (inputs.confirm == 'DEPLOY_PHP' || inputs.confirm == 'DEPLOY_RECEIVER' || inputs.confirm == 'DEPLOY_CHECKOUT_PROFILE')
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      builder_changed: ${{ steps.release.outputs.builder_changed }}
     steps:
       - name: Checkout MARINE AQUA Actions deploy script
         uses: actions/checkout@v4
@@ -63,6 +65,8 @@ jobs:
           php source-php/tests/visual-builder-product-section-title.test.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/text-editor-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/image-editor-ui.php
           php -l source-php/tests/visual-builder-product-columns.test.php
           php source-php/tests/visual-builder-product-columns.test.php
           php -l source-php/wp-content/plugins/github-trigger/marine-build-queue.php
@@ -95,6 +99,7 @@ jobs:
           test "$(cat source-php/marineaqua-unzip-v2.ready)" = 'MARINEAQUA_ASTRO_UNZIP_PROTOCOL=2'
           python3 -m py_compile scripts/marineaqua-php-live-release.py
       - name: Release only MARINE AQUA WordPress PHP files with protected FTPS
+        id: release
         shell: bash
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
@@ -105,7 +110,10 @@ jobs:
         run: |
           set -euo pipefail
           git -C source-php log -1 --format='MARINEAQUA_PHP_SOURCE_SHA=%H'
-          python3 scripts/marineaqua-php-live-release.py
+          python3 scripts/marineaqua-php-live-release.py | tee "$RUNNER_TEMP/marine-php-release.log"
+          if grep -q '^MARINEAQUA_PHP_RELEASE installed=wp-content/plugins/esc-visual-builder/' "$RUNNER_TEMP/marine-php-release.log"; then
+            echo 'builder_changed=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Probe configured WordPress unzip ready marker (NO BUILD)
         shell: bash
         env:
@@ -170,3 +178,26 @@ jobs:
           fi
 
 
+
+
+  builder-browser-readback:
+    needs: wordpress-php
+    if: needs.wordpress-php.outputs.builder_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Verify the existing home_04 without saving production data
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/marineaqua-builder-admin-production.cjs

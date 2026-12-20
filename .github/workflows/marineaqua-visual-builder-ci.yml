@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/marineaqua-visual-builder-ci.yml'
       - 'scripts/marineaqua-visual-builder-browser.mjs'
+      - 'scripts/marineaqua-builder-admin-ui.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -66,6 +67,8 @@ jobs:
           key: marineaqua-vb-playwright-1.64.0-ts-5.8.3-${{ runner.os }}
       - name: Install matching driver (Chromium preinstalled)
         run: npm install --prefix .qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund --prefer-offline playwright@1.64.0 typescript@5.8.3
+      - name: Exercise the actual admin controls without WordPress writes
+        run: node scripts/marineaqua-builder-admin-ui.cjs
       - name: Exercise actual preview guards in Chromium
         run: node scripts/marineaqua-visual-builder-browser.mjs
         env:
