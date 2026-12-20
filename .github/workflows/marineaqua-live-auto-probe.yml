@@ -1,0 +1,95 @@
+name: Marine Aqua automatic Live Build production rehearsal (no content edits)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/marineaqua-live-auto-probe.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ngocnhanvo/marineaqua-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wait for the matching PHP-only rollout
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+          DISPATCH_SHA: b3e0c510c8776bcd15366855994ab2a0a87fe8ac
+        run: |
+          python3 - <<'PY'
+          import os,time,json
+          from urllib.request import Request,urlopen
+          url='https://api.github.com/repos/ngocnhanvo/marineaqua-actions/actions/runs?per_page=25'
+          for i in range(55):
+              with urlopen(Request(url,headers={'Authorization':'Bearer '+os.environ['GH_READ_TOKEN']}),timeout=12) as response:
+                  runs=json.load(response)['workflow_runs']
+              exact=[r for r in runs if r['head_sha'] in (os.environ['DISPATCH_SHA'],os.environ['GITHUB_SHA']) and r['name'].startswith('Marine Aqua PHP deployment')]
+              if exact and exact[0]['status']=='completed':
+                  if exact[0]['conclusion']!='success':
+                      raise RuntimeError('Matching PHP deployment failed: '+str(exact[0]['id']))
+                  print('PHP_ROLLOUT_OK='+str(exact[0]['id']))
+                  break
+              time.sleep(8)
+          else:
+              raise RuntimeError('Matching PHP deployment still unavailable')
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/marineaqua-php
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: php-source
+          persist-credentials: false
+      - run: test "$(git -C php-source rev-parse HEAD)" = '202fe439b904dfb537edb2b7edbd495b6cb66539'
+      - name: Record the original home_04 order
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.request import urlopen
+          with urlopen('https://admin.marine-aqua.vn/wp-json/tablepress/v1/table/home_04',timeout=18) as r:
+              table=json.load(r)
+          Path('original-home04-order.json').write_text(json.dumps([item['key'] for item in table['items']]))
+          PY
+      - name: Observe a native automatic publication of existing home_04 content
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+          SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
+          ASTRO_FTP_TARGET: /domains/marine-aqua.vn/public_html/
+        run: python3 scripts/marineaqua-remote-unzip.py live-auto-probe
+      - name: Independently confirm unchanged order on all public mounts
+        run: |
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          from urllib.parse import urlsplit,unquote
+          from urllib.request import urlopen
+          def read(url):
+              with urlopen(url,timeout=18) as r:return r.read().decode()
+          wp='https://admin.marine-aqua.vn'
+          web='https://marine-aqua.vn'
+          table=json.loads(read(wp+'/wp-json/tablepress/v1/table/home_04'))
+          if [item['key'] for item in table['items']]!=json.loads(Path('original-home04-order.json').read_text()):
+              raise RuntimeError('The editor changed the product order during the test')
+          catalog=json.loads(read(web+'/data/cms-products.json'))
+          slug={int(p['_id']):p.get('slug',{}).get('vi') for p in catalog}
+          expected=[slug[int(item['key'])] for item in table['items']]
+          manifest=json.loads(read(web+'/data/marine-live-mounts.json'))
+          for mount in manifest['tables']['home_04']:
+              html=read(web+mount['path'])
+              key=re.escape(mount['key'])
+              section=re.search(r'<!--marine-live:'+key+r':begin-->(.*?)<!--marine-live:'+key+r':end-->',html,re.S)
+              if not section: raise RuntimeError('Missing mount '+mount['path'])
+              links=[unquote(urlsplit(s).path.rstrip('/').split('/')[-1]) for s in re.findall(r'href="([^"]+)"',section[1])]
+              observed=list(dict.fromkeys(x for x in links if x in expected))
+              if observed!=expected: raise RuntimeError('Product order mismatch on '+mount['path'])
+              print('PUBLIC_ORDER_OK '+mount['path']+' count='+str(len(observed)))
+          pending=json.loads(read(wp+'/wp-json/astro/v1/get-tablepress-logs'))
+          if any((x.get('table') or {}).get('id')=='home_04' for x in pending):
+              raise RuntimeError('home_04 still pending')
+          print('QUEUE_CLEAN_AND_NO_CONTENT_EDIT=PASS')
+          PY
