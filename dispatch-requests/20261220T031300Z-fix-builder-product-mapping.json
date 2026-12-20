@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "1fc5a6cafd10587030f27adced5613dfb6fda022",
+  "reason": "Verified ESC Builder Product selector regression; PHP only, no Astro build",
+  "request_id": "20261220T031300Z-fix-builder-product-mapping"
+}

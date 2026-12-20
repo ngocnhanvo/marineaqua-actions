@@ -1,0 +1,140 @@
+name: Restore the saved Bacter Clean M row
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/marineaqua-home04-product-82571-repair.yml']
+permissions:
+  contents: read
+concurrency:
+  group: marineaqua-home04-product-82571-repair
+  cancel-in-progress: false
+jobs:
+  restore-saved-row:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Ensure Live Build is on without changing it
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+          SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
+          ASTRO_FTP_TARGET: /domains/marine-aqua.vn/public_html/
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/marineaqua-remote-unzip.py live-check | grep -Fx 'MARINE_LIVE_RUNTIME_HANDSHAKE=PASS enabled=true'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Fill only the blank mapping cells and verify both public mounts
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: |
+          cat > marine-home04-repair.cjs <<'MARINE_REPAIR_JS'
+          const assert=require('node:assert/strict');
+          const {chromium}=require('playwright');
+          const wp='https://admin.marine-aqua.vn', web='https://marine-aqua.vn';
+          const table='home_04', id='82571';
+          const fields={'api-itemName':'itemName','api-itemPrice':'itemPrice','api-slug':'slug','api-itemImage':'itemImage'};
+          const slug='/san-pham/continuum-aquatics-bacter-clean-m-2000ml-vi-sinh-lam-sach-va-chong-reu-tao-cho-be-nuoc-man';
+          const marker=web+'/marineaqua-staging-build.json';
+          const rest=wp+'/wp-json/tablepress/v1/table/'+table;
+          const markerIdentity=x=>[x.commit,x.release_id];
+          const cfg={headers:{'Cache-Control':'no-cache'},timeout:18000};
+          const info=async (api,url)=>{let r=await api.get(url,cfg);assert(r.ok(),'Readback HTTP '+r.status());return r.json();};
+          const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+          (async()=>{
+           const browser=await chromium.launch({headless:true});
+           try {
+            const page=await browser.newPage({viewport:{width:1440,height:1000}});
+            page.setDefaultTimeout(22000);
+            const api=page.request;
+            const baseline=await info(api,marker);
+            let before=await info(api,rest);
+            assert.equal(before.id,table);
+            assert.equal(before.meta.api,'Product');
+            assert.equal(before.items.filter(x=>x.key===id).length,1);
+            const old=before.items.find(x=>x.key===id);
+            assert(Object.entries(fields).every(([k,v])=>old[k]===''||old[k]===v),'Target has a noncanonical value; no overwrite');
+            assert(before.items.filter(x=>x.key!==id).length>0);
+            assert(before.items.filter(x=>x.key!==id).every(x=>Object.entries(fields).every(([k,v])=>x[k]===v)),'Neighboring rows no longer agree');
+            const expected=structuredClone(before);
+            Object.assign(expected.items.find(x=>x.key===id),fields);
+            if(!same(before,expected)){
+             assert(process.env.WP_ADMIN_USERNAME&&process.env.WP_ADMIN_PASSWORD,'Missing authorized editor');
+             await page.goto(wp+'/wp-login.php',{waitUntil:'domcontentloaded'});
+             assert.equal(new URL(page.url()).origin,wp);
+             await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);
+             await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
+             await page.locator('#wp-submit').click();
+             assert(!page.url().includes('wp-login.php'),'WordPress editor login failed');
+             await page.goto(wp+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+table,{waitUntil:'domcontentloaded'});
+             await page.waitForFunction(t=>window.tp?.table?.id===t&&Array.isArray(window.tp?.editor?.options?.data),table);
+             assert(same(await info(api,rest),before),'WordPress table changed during login; no save attempted');
+             const result=await page.evaluate(async ({table,id,fields})=>{
+              const cur=window.tp.table;
+              if(cur.id!==table||new URL(window.ajaxurl,location.href).href!==location.origin+'/wp-admin/admin-ajax.php') throw Error('Unexpected TablePress context');
+              const d=JSON.parse(JSON.stringify(window.tp.editor.options.data));
+              if(JSON.stringify(d)!==JSON.stringify(cur.data)) throw Error('Editor data differs from loaded server data');
+              const header=d[0], ki=header.indexOf('key');
+              const rows=d.map((r,j)=>String(r[ki])===id?j:-1).filter(j=>j>=2);
+              if(ki<0||rows.length!==1) throw Error('Product row is missing or ambiguous');
+              const row=d[rows[0]], updated=[];
+              for(const [key,value] of Object.entries(fields)){
+                const indices=header.map((h,j)=>h===key?j:-1).filter(j=>j>=0);
+                if(indices.length!==1) throw Error('Product column is missing or ambiguous');
+                const col=indices[0];
+                if(row[col]===value) continue;
+                if(row[col]!=='') throw Error('Would overwrite nonempty product mapping');
+                row[col]=value;
+                updated.push(key);
+              }
+              if(!updated.length||!cur.meta||!cur.visibility||!cur.options||!window.tp.nonces.edit_table) throw Error('Missing native edit form state');
+              const body=new URLSearchParams({
+               action:'tablepress_save_table',_ajax_nonce:window.tp.nonces.edit_table,
+               'tablepress[id]':table,'tablepress[new_id]':table,
+               'tablepress[name]':cur.meta.name,'tablepress[description]':cur.meta.description,
+               'tablepress[data]':JSON.stringify(d),'tablepress[options]':JSON.stringify(cur.options),
+               'tablepress[visibility]':JSON.stringify(cur.visibility),
+               'tablepress[number][rows]':String(d.length),'tablepress[number][columns]':String(header.length)
+              });
+              const res=await fetch(window.ajaxurl,{method:'POST',body,credentials:'same-origin',redirect:'error'});
+              const parsed=await res.json();
+              return {status:res.status,ok:parsed.success===true&&parsed.table_id===table&&parsed.message==='success_save',updated};
+             },{table,id,fields});
+             assert(result.status===200&&result.ok,'Native TablePress save was not confirmed');
+             console.log('MARINE_TARGETED_SAVE=PASS cells='+result.updated.length);
+            } else console.log('MARINE_TARGETED_SAVE=SKIP_ALREADY_VALID');
+            const read=await info(api,rest);
+            assert(same(read,expected),'Unexpected saved content; exact table readback did not match');
+            console.log('MARINE_TARGETED_READBACK=PASS product='+id+' table='+table+' rows='+read.items.length);
+            const end=Date.now()+110000;
+            let seen=false;
+            while(Date.now()<end){
+              seen=true;
+              for(const path of ['/','/trang-chu']){
+                const resp=await api.get(web+path,cfg);
+                if(!resp.ok()){seen=false;break;}
+                const html=await resp.text();
+                const from=html.indexOf('data-esc-source-table="'+table+'"');
+                const to=html.indexOf('data-esc-source-table="home_05"',from);
+                const block=from>=0&&to>from?html.slice(from,to):'';
+                if(!block.includes('href="'+slug+'"')||!block.includes('Bacter Clean M')||!block.includes('2.000.000')){seen=false;break;}
+              }
+              if(seen)break;
+              await new Promise(r=>setTimeout(r,3000));
+            }
+            assert(seen,'Corrected row saved but automatic public update not observed');
+            assert.deepEqual(markerIdentity(await info(api,marker)),markerIdentity(baseline),'Full Build marker changed during repair');
+            console.log('MARINE_LIVE_BUILD_RECOVERY=PASS homepage and /trang-chu, no Full Build; same release '+baseline.release_id);
+           } finally {await browser.close();}
+          })().catch(e=>{console.error(String(e?.message||e).split('\n')[0]);process.exitCode=1;});
+          MARINE_REPAIR_JS
+          node marine-home04-repair.cjs
