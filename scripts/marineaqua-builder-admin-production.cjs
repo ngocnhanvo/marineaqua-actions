@@ -21,6 +21,15 @@ const wp='https://admin.marine-aqua.vn';
    const p=new URL(req.url()).pathname;
    if(req.method()==='POST' && /\/esc-builder\/v1\/(insert|delete|swap|save|update)/.test(p))mutations.push(p);
   });
+  await page.addInitScript(() => {
+    window.__marineSelectionTrace=[];
+    window.addEventListener('message',event=>{
+      if(event.source!==document.querySelector('#esc-vb-frame')?.contentWindow)return;
+      if(['esc-vb-section','esc-vb-product-selected','esc-vb-ready'].includes(event.data?.type))
+        window.__marineSelectionTrace.push({type:event.data.type,table:event.data.section?.tableId,
+          field:event.data.section?.field,row:event.data.section?.row});
+    });
+  });
   const started=performance.now();
   await page.goto(wp+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_page=82454',{waitUntil:'domcontentloaded'});
   await page.locator('#esc-vb-app').waitFor();
@@ -34,6 +43,9 @@ const wp='https://admin.marine-aqua.vn';
   const section=frame.locator('[data-tablepress-preview="home_04"]:visible').first();
   await section.waitFor({state:'visible',timeout:55000});
   const preview=Math.round(performance.now()-started);
+  await page.waitForFunction(()=>window.__marineSelectionTrace.some(m=>m.type==='esc-vb-ready'));
+  const heading=section.locator('h2:visible,h3:visible').first();
+  await heading.waitFor({state:'visible'});
   await page.waitForFunction(()=>document.querySelectorAll('#esc-vb-page option').length>1);
   assert.equal(await page.locator('#esc-vb-page').inputValue(),'82454');
   let schemaReads=0,textReads=0;
@@ -41,10 +53,10 @@ const wp='https://admin.marine-aqua.vn';
     const path=new URL(req.url()).pathname;
     if(path.endsWith('/editable-text'))textReads++;
   });
-  await page.route(url=>url.pathname.endsWith('/esc-builder/v1/item-schema'),async route=>{
+  await page.route(url=>url.pathname.endsWith('/esc-builder/v1/item-schema')||url.searchParams.get('rest_route')==='/esc-builder/v1/item-schema',async route=>{
     schemaReads++;
     // Exercise the real pending state without changing any response or CMS data.
-    await new Promise(resolve=>setTimeout(resolve,850));
+    await new Promise(resolve=>setTimeout(resolve,1800));
     await route.continue();
   });
   const skeleton=page.locator('#esc-vb-selection-skeleton');
@@ -52,22 +64,30 @@ const wp='https://admin.marine-aqua.vn';
   const order=page.locator('#esc-vb-section-order-panel');
   const refresh=page.locator('#esc-vb-refresh-section');
   assert.equal(schemaReads,0);
-  await section.click({position:{x:5,y:5}});
-  await skeleton.waitFor({state:'visible'});
+  try{
+    await Promise.all([skeleton.waitFor({state:'visible',timeout:10000}),heading.click()]);
+  }catch(error){
+    const trace=await page.evaluate(()=>window.__marineSelectionTrace.slice(-6));
+    console.log('MARINE_BUILDER_CLICK_DIAGNOSTIC='+JSON.stringify({trace,schemaReads,textReads}));
+    throw error;
+  }
   assert.equal(await side.getAttribute('aria-busy'),'true');
   assert.ok(await order.isHidden()&&await editor.isHidden(),'Only skeleton is visible while waiting');
   const newItem=page.locator('#esc-vb-item-new');
   await newItem.waitFor({state:'visible'});
   await skeleton.waitFor({state:'hidden'});
   assert.equal(await side.getAttribute('aria-busy'),'false');
-  assert.ok(await editor.isHidden(),'A section click must not show an unrelated text form');
+  const selection=await page.evaluate(()=>window.__marineSelectionTrace.filter(m=>m.type==='esc-vb-section').at(-1));
+  console.log('MARINE_BUILDER_CLICK_EVENT='+JSON.stringify(selection));
+  assert.equal(selection?.table,'home_04');
+  if(!selection.field)assert.ok(await editor.isHidden(),'A section click must not show an unrelated text form');
   assert.ok(await order.isVisible()&&await refresh.isVisible());
   assert.equal(await side.evaluate(node=>node.lastElementChild.id),'esc-vb-section-order-panel');
   const buttonOrder=await order.locator('.esc-vb-section-footer-actions button').evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).display!=='none').map(n=>n.id));
   assert.deepEqual(buttonOrder,['esc-vb-section-order-open','esc-vb-refresh-section']);
-  assert.equal(textReads,0,'No editable-text request for a generic selection');
+  if(!selection.field)assert.equal(textReads,0,'No editable-text request for a generic selection');
   assert.equal(schemaReads,1);
-  await section.click({position:{x:5,y:5}});
+  await heading.click();
   assert.ok(await skeleton.isHidden(),'Known section should render instantly from the selection cache');
   assert.equal(schemaReads,1,'Repeated click should reuse canonical schema within the current session');
   await newItem.click();

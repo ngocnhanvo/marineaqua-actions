@@ -1,5 +1,8 @@
 name: Marine Aqua ESC Builder admin readback (no content changes)
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/marineaqua-builder-admin-readback.yml']
   workflow_dispatch:
 permissions:
   contents: read
