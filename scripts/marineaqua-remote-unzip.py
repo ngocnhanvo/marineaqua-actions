@@ -101,8 +101,8 @@ def signed_post(endpoint, token, data, timeout):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("verify", "manifest", "prepare", "cleanup-previous", "unpack", "live-check", "live-reconcile-table"):
-        raise ValueError("Usage: marineaqua-remote-unzip.py verify|manifest|prepare|cleanup-previous|unpack|live-check|live-reconcile-table")
+    if len(sys.argv) != 2 or sys.argv[1] not in ("verify", "manifest", "prepare", "cleanup-previous", "unpack", "live-check", "live-reconcile-table", "live-auto-probe"):
+        raise ValueError("Usage: marineaqua-remote-unzip.py verify|manifest|prepare|cleanup-previous|unpack|live-check|live-reconcile-table|live-auto-probe")
     mode = sys.argv[1]
     config = os.environ["ENV_FILE"]
     client_url = env_value(config, "WC_URL_CLIENT")
@@ -157,6 +157,27 @@ def main():
             raise RuntimeError("Invalid signed Marine Aqua Live Build readiness response")
         print("MARINE_LIVE_RUNTIME_HANDSHAKE=PASS enabled="+str(result["enabled"]).lower())
         return
+
+    if mode == "live-auto-probe":
+        begin=time.monotonic()
+        endpoint=backend+"/marineaqua-unzip.php"
+        started=signed_post(endpoint,token,{"action":"live_worker_probe_submit",**common},25)
+        if started.get("result")!="queued" or not re.fullmatch("[a-f0-9-]{36}",str(started.get("event",""))):
+            raise RuntimeError("Production automatic probe not queued: "+str(started.get("result")))
+        accepted=time.monotonic()
+        print("MARINE_LIVE_PROBE_QUEUED",flush=True)
+        for _ in range(22):
+            status=signed_post(endpoint,token,{"action":"live_worker_probe_read","event":started["event"],**common},20)
+            if not status.get("enabled"):
+                raise RuntimeError("Live Build switched off while verifying; no change made to the switch")
+            if status.get("observed"):
+                if status.get("via") not in ("signed-loopback","wp-cron"):
+                    raise RuntimeError("The probe was not published through automatic scheduling")
+                print("MARINE_LIVE_AUTO_PUBLISH=PASS via=%s worker_ms=%s observed_after_enqueue_response=%.2fs client_probe_to_observed=%.2fs" %
+                    (status["via"],status.get("duration_ms"),time.monotonic()-accepted,time.monotonic()-begin),flush=True)
+                return
+            time.sleep(2)
+        raise RuntimeError("No automatic publication receipt for this exact pending event")
 
     if mode == "live-reconcile-table":
         table=os.environ.get("MARINE_PENDING_ESC_TABLE","")
@@ -414,6 +435,7 @@ if __name__ == "__main__":
     except Exception as exc:
         print("::error::Signed unzip failed: %s" % exc, file=sys.stderr)
         sys.exit(1)
+
 
 
 
