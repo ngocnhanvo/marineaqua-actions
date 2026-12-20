@@ -1,10 +1,5 @@
 name: Marine Aqua ESC Builder admin readback (no content changes)
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/marineaqua-builder-admin-readback.yml'
-      - 'scripts/marineaqua-builder-admin-production.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,3 +24,4 @@ jobs:
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
         run: node scripts/marineaqua-builder-admin-production.cjs
+

@@ -21,6 +21,14 @@ const itemJs = capture(items, /<script>([\s\S]+?)<\/script>/)
  .replace(/<\?php echo \$([a-z_]+); \?>/g,(_,key)=>{
    assert(Object.hasOwn(itemVars,key),key); return JSON.stringify(itemVars[key]);
  });
+const textSource = source('includes/text-editor-ui.php');
+const textVars={rest_read:'/editable-text',rest_save:'/save-text',rest_nonce:'fixture',astro_origin:locate,page_id:82454};
+const textJs=capture(textSource, /<script>([\s\S]+?)<\/script>/)
+ .replace(/<\?php echo \$([a-z_]+); \?>/g,(_,key)=>JSON.stringify(textVars[key]))
+ .replace('<?php echo wp_json_encode(esc_vb_table_editor_modes($page_id)); ?>','{"home_04":"columns","home_08":"columns"}')
+ .replace('<?php echo wp_json_encode(array_keys(esc_vb_page_rules($page_id))); ?>','["home_04","home_08"]');
+const textHtml=capture(core, /(<section id="esc-vb-text-editor"[\s\S]+?<\/section>)<section id="esc-vb-image-editor"/);
+const sideTag=capture(core, /(<aside class="esc-vb-sidebar"[^>]*>)/);
 const makeItem = i => '<button class="button">' + 'Bacter Clean M làm sạch và chống rêu tảo cho bể cá cảnh biển · ID '+i+' · SKU no-space-sku-'.repeat(2)+'x'.repeat(90)+'</button>';
 (async () => {
   const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_BIN?{executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox']}:{})});
@@ -59,16 +67,24 @@ const makeItem = i => '<button class="button">' + 'Bacter Clean M làm sạch v�
     const modal=page; await modal.setViewportSize({width:800,height:737}); modal.setDefaultTimeout(8000);
     modal.on("pageerror", e=>console.error("FIXTURE_PAGE_ERROR",e.stack));
     const writes=[];
-    let schemas=0;
+    let schemas=0,textReads=0;
     await modal.route('https://wp-admin.test/**', async route=>{
       const url=new URL(route.request().url());
       if(url.pathname==='/fixture')return route.fulfill({contentType:'text/html',body:'<!doctype html><html></html>'});
       if(url.pathname==='/item-schema'){
+        await new Promise(r=>setTimeout(r,450));
+        if(route.request().postDataJSON().table_id==='home_08')return route.fulfill({
+          status:422,json:{code:'item_not_repeater',message:'Section này không phải danh sách item.'}});
         schemas++;
-        await new Promise(r=>setTimeout(r,350));
         return route.fulfill({json:{table_id:'home_04',source_api:'Product',can_add:true,version:'v1',count:4,
           rows:[],row_hashes:['1','2','3','4'],items:[{key:'11'},{key:'12'},{key:'13'},{key:'14'}],
           fields:[{name:'key',label:'key',type:'text'}]}});
+      }
+      if(url.pathname==='/editable-text'){
+        textReads++;
+        await new Promise(r=>setTimeout(r,450));
+        return route.fulfill({json:{table_id:'home_04',version:'txt-v1',rows:[],
+          section_title:{title:'TROPIC-MARIN',editable:true,hash:'h1'}}});
       }
       if(url.pathname==='/search-products')return route.fulfill({json:{items:[
         {id:31,name:'Aqua test đã có',already_added:true},
@@ -81,14 +97,42 @@ const makeItem = i => '<button class="button">' + 'Bacter Clean M làm sạch v�
       return route.abort();
     });
     await modal.goto('https://wp-admin.test/fixture');
-    await modal.setContent(`<style>${mainCss}${itemCss}</style><button id="esc-vb-sidebar-toggle"></button><div id="esc-vb-layout"><iframe id="esc-vb-frame"></iframe><aside class="esc-vb-sidebar" hidden><div hidden id="esc-vb-selection-skeleton"><span id="esc-vb-selection-loading-label"></span></div><button id="esc-vb-refresh-section">Làm mới section</button></aside></div>${itemHtml}`);
+    await modal.setContent(`<style>${mainCss}${itemCss}</style><button id="esc-vb-sidebar-toggle"></button><div id="esc-vb-layout"><iframe id="esc-vb-frame"></iframe>${sideTag}<div hidden id="esc-vb-selection-skeleton"><span id="esc-vb-selection-loading-label"></span></div><button id="esc-vb-refresh-section">Làm mới section</button>${textHtml}</aside></div>${itemHtml}`);
     await modal.evaluate(token=>window.escVBGetTicket=async()=>token,token);
     await modal.evaluate(loc=>window.wp={ajax:{},previewOrigin:loc},locate);
     await modal.addScriptTag({content:'(function(){'+skeletonJs.replace(/const origin=.*?;/,'const origin='+JSON.stringify(locate)+';')+'})();'});
+    await modal.addScriptTag({content:textJs});
     await modal.addScriptTag({content:itemJs});
-    await modal.evaluate(loc=>window.dispatchEvent(new MessageEvent('message',{origin:loc,source:document.querySelector('iframe').contentWindow,
-      data:{type:'esc-vb-section',section:{source:'ESC Table',tableId:'home_04'}}})),locate);
-    await modal.locator('#esc-vb-selection-skeleton').waitFor({state:'visible'});
+    const side=modal.locator('.esc-vb-sidebar');
+    assert.equal(await side.isVisible(),true,'Aqua reserves the inspector from the start');
+    assert.equal(schemas,0,'No inspector read before click');
+    const emit=data=>modal.evaluate(({origin,data})=>window.dispatchEvent(new MessageEvent('message',{
+      origin,source:document.querySelector('iframe').contentWindow,data})),{origin:locate,data});
+    const section=(tableId,props={})=>emit({type:'esc-vb-section',section:{source:'ESC Table',tableId,...props}});
+    await section('home_08');
+    const loader=modal.locator('#esc-vb-selection-skeleton');
+    const textEditor=modal.locator('#esc-vb-text-editor');
+    const footer=modal.locator('#esc-vb-section-order-panel');
+    await loader.waitFor({state:'visible'});
+    assert.ok(await footer.isHidden(),'Only skeleton while a read is outstanding');
+    await modal.getByText('Quản lý item: Không hỗ trợ',{exact:true}).waitFor();
+    assert.equal(await textEditor.isHidden(),true,'Readonly section must never expose text form');
+    assert.equal(textReads,0,'Readonly click must not query editable-text');
+    assert.ok(await footer.isVisible());
+    assert.equal(await side.evaluate(node=>node.lastElementChild.id),'esc-vb-section-order-panel');
+    await emit({type:'esc-vb-product-selected',tableId:'home_04',productId:11});
+    await loader.waitFor({state:'visible'});
+    await modal.locator('#esc-vb-item-delete').waitFor({state:'visible'});
+    assert.equal(await textEditor.isHidden(),true,'Product click exposes item operations, not wrapper text');
+    await section('home_04',{field:'section_title',row:'section',renderedVersion:'txt-v1'});
+    await loader.waitFor({state:'visible'});
+    await textEditor.waitFor({state:'visible'});
+    assert.equal(await modal.locator('#esc-vb-edit-title').inputValue(),'TROPIC-MARIN');
+    await section('home_04');
+    assert.equal(await textEditor.isHidden(),true,'Leaving a field closes the previously selected text form');
+    assert.equal(await loader.isHidden(),true,'Cached item schema should not flicker');
+    assert.equal(schemas,1);
+    assert.equal(textReads,1);
     await modal.locator('#esc-vb-item-new').waitFor({state:'visible'});
     await modal.locator('#esc-vb-item-new').click();
     const dialog=modal.locator('#esc-vb-item-dialog');
