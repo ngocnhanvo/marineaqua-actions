@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "373b3286e19a11c99048c2774ef53509d7d32eb0",
+  "reason": "Deploy authoritative stock snapshot and verify A-Elements 1000mL by an automatic no-CMS-write product replay",
+  "request_id": "20261220T042350Z-marine-product-stock-live"
+}
