@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "202fe439b904dfb537edb2b7edbd495b6cb66539",
+  "reason": "Harden Live Build automatic wake, bounded retry and isolation without reordering data or rebuilding Astro.",
+  "request_id": "20261220T010730Z-marine-live-automatic-hardening"
+}
