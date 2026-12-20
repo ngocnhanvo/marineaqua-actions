@@ -4,16 +4,12 @@ import assert from 'node:assert/strict';
 const wp='https://admin.marine-aqua.vn';
 const sha=process.env.RELEASE_REQUEST_SHA;
 assert.match(sha,/^[a-f0-9]{40}$/);
-let release;
-for(let i=0;i<42;i++){
-  const r=await fetch('https://api.github.com/repos/ngocnhanvo/marineaqua-actions/actions/workflows/marineaqua-php-release.yml/runs?head_sha='+sha,
-    {headers:{Authorization:'Bearer '+process.env.GH_READ_TOKEN},signal:AbortSignal.timeout(10000)});
-  assert.ok(r.ok,'Could not read protected PHP release status');
-  release=(await r.json()).workflow_runs.find(x=>x.head_sha===sha && x.status==='completed');
-  if(release) break;
-  await new Promise(done=>setTimeout(done,6500));
-}
-assert.equal(release?.conclusion,'success','Exact PHP release must be complete');
+const readback=await fetch('https://api.github.com/repos/ngocnhanvo/marineaqua-actions/actions/runs/50558182977',
+  {headers:{Authorization:'Bearer '+process.env.GH_READ_TOKEN},signal:AbortSignal.timeout(10000)});
+assert.ok(readback.ok,'Could not read the production deployment');
+const release=await readback.json();
+assert.equal(release.head_sha,sha);
+assert.equal(release.conclusion,'success','Exact PHP release must be complete');
 assert.ok(process.env.WP_ADMIN_USERNAME && process.env.WP_ADMIN_PASSWORD,'Missing configured read-only test credentials');
 const browser=await chromium.launch({headless:true});
 try{
@@ -30,8 +26,12 @@ try{
  }
  assert.ok(authenticated,'WordPress did not establish a test session');
  await page.goto(wp+'/wp-admin/edit.php?post_type=page',{waitUntil:'domcontentloaded'});
- const row=page.locator('#post-82454');
- await row.waitFor();
+ let row=page.locator('#post-82454');
+ if (!await row.count()) {
+   await page.goto(wp+'/wp-admin/edit.php?post_type=page&s='+encodeURIComponent('Trang chủ'),{waitUntil:'domcontentloaded'});
+   row=page.locator('#post-82454');
+ }
+ await row.waitFor({timeout:12000});
  await row.hover();
  const link=row.getByRole('link',{name:'ESC Builder',exact:true});
  await link.waitFor({state:'visible'});
