@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "0bd301adb7b32375457e00c04f5746ad8b9c7ee1",
+  "reason": "Deploy verified persistent slider controls and authoritative Full Build image reuse through the existing Marine Aqua pipeline.",
+  "request_id": "20261221T162700Z-marine-slider-and-image-cache"
+}
