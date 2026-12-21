@@ -223,14 +223,24 @@ jobs:
           import json,os,re
           from pathlib import Path
           epoch=json.loads(Path(".marineaqua-live-epoch.json").read_text())
+          stamp=Path(".cache/marineaqua-live-epoch.json")
+          try:
+              prior=json.loads(stamp.read_text()) if stamp.is_file() else None
+          except (OSError,ValueError):
+              prior=None
+          refresh=epoch is not None and epoch!=prior
+          if refresh:
+              print('MARINE_FULL_REFRESH_LIVE_PRODUCTS_AND_TABLES=1 (reuse cached image outputs)')
+          flags={'WC_URL','WC_URL_CLIENT','MARINE_FRESH_LIVE_SOURCES'} | ({'cacheAll'} if refresh else set())
           kept=[]
           for line in os.environ['ENV_FILE'].splitlines():
               m=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=',line)
-              if m and (m.group(1) in ('WC_URL','WC_URL_CLIENT') or (epoch is not None and m.group(1) in ('cacheProduct','cacheTablePress'))):
+              if m and m.group(1) in flags:
                   continue
               kept.append(line)
-          if epoch is not None:
-              kept.extend(['cacheProduct=false','cacheTablePress=false'])
+          if refresh:
+              kept.append('cacheAll=false')
+          kept.append('MARINE_FRESH_LIVE_SOURCES='+('true' if refresh else 'false'))
           kept.append('WC_URL='+os.environ['MARINEAQUA_WP_ORIGIN'])
           kept.append('WC_URL_CLIENT='+os.environ['MARINEAQUA_CLIENT_ORIGIN'])
           with open('.env','w',encoding='utf8') as out:
@@ -246,6 +256,8 @@ jobs:
           echo "MARINE_BUILD_STAGE=ASTRO_START $(date -u +%FT%TZ)"
           # An open Node handle can remain after Astro prints Complete!.
           timeout --signal=TERM --kill-after=15s 1200s pnpm run build-git
+          mkdir -p .cache
+          cp .marineaqua-live-epoch.json .cache/marineaqua-live-epoch.json
           echo "MARINE_BUILD_STAGE=ASTRO_PROCESS_EXIT $(date -u +%FT%TZ)"
       - name: Fingerprint Astro cache after build
         id: astro_cache_after
