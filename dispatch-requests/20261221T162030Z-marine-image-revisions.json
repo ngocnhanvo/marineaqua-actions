@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "45013da0d3417348def7c4597b68aaf1559a3421",
+  "reason": "Publish read-only media revision metadata via the existing test-gated PHP release.",
+  "request_id": "20261221T162030Z-marine-image-revisions"
+}
