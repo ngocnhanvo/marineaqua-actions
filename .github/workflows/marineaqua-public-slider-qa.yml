@@ -1,0 +1,20 @@
+name: Marine Aqua public slider controls (READ ONLY)
+on:
+  push:
+    branches: [main]
+    paths: ['slider-qa-requests/*.json']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-audit --no-fund --no-package-lock --ignore-scripts playwright@1.64.0
+      - run: node scripts/marineaqua-public-slider-qa.cjs
