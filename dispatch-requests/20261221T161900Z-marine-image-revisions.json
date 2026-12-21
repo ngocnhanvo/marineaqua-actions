@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "45013da0d3417348def7c4597b68aaf1559a3421",
+  "reason": "Publish read-only media revision metadata used by the tested incremental catalog image cache.",
+  "request_id": "20261221T161900Z-marine-image-revisions"
+}

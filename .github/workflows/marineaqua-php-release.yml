@@ -87,6 +87,7 @@ jobs:
           php -l source-php/wp-content/mu-plugins/esc-visual-builder-page-shortcut.php
           php source-php/tests/marine-esc-builder-page-row.php
           php -l source-php/wp-content/mu-plugins/marineaqua-product-sale-rest.php
+          php source-php/tests/marine-product-media-version.test.php
           php -l source-php/wp-content/themes/vibe-code-theme/inc/user/account-login.php
           php source-php/tests/customer-login.test.php
           php -l source-php/wp-content/themes/vibe-code-theme/inc/checkout/checkout_endpoint.php
