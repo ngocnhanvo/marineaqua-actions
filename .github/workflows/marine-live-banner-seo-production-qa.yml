@@ -1,0 +1,43 @@
+name: Marine production SEO banner filename acceptance
+on:
+  push:
+    branches: ['qa/live-banner-seo-names-20261223']
+    paths: ['.github/workflows/marine-live-banner-seo-production-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    env:
+      WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+      WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --check scripts/marine-live-banner-seo-production-qa.mjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Wait for matching PHP production deployment before saving
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://api.github.com/repos/ngocnhanvo/marineaqua-actions/actions/runs?per_page=30';
+          for(let i=0;i<75;i++){
+            const res=await fetch(url,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json'}});
+            assert.equal(res.status,200);
+            const doc=await res.json();
+            const run=doc.workflow_runs.find(r=>r.head_sha==='680c79dafc9718677c23f038e33f18940b8762b0'&&r.name.startsWith('Marine Aqua PHP deployment'));
+            if(run&&run.status==='completed'){assert.equal(run.conclusion,'success');console.log('PHP_RELEASE_PASS='+run.id);process.exit(0);}
+            await new Promise(r=>setTimeout(r,6000));
+          }
+          throw Error('PHP production release has not succeeded');
+          JS
+      - name: Verify native save and exact original filenames on both public views
+        run: node scripts/marine-live-banner-seo-production-qa.mjs
