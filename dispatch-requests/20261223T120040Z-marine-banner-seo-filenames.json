@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "80203fd4dcfd0ef8ce722374010b67396fc7d91b",
+  "reason": "Keep original descriptive banner filenames, same Full Build naming contract and private content-addressed WebP cache",
+  "request_id": "20261223T120040Z-marine-banner-seo-filenames"
+}
