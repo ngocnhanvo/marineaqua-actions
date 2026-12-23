@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "39c81d80a47a36ae3b728e7d22ce33a4e35c97cb",
+  "reason": "Publish responsive static WebP banner images in Marine Aqua Live Build using the existing worker and fenced overlay",
+  "request_id": "20261223T114630Z-marine-live-banner-static-media"
+}
