@@ -13,7 +13,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/marineaqua-php
-          ref: c32f5d4e07bc10044e01be86baa3d573fc8b5a69
+          ref: 80203fd4dcfd0ef8ce722374010b67396fc7d91b
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
-      - run: php wp-content/plugins/github-trigger/tests/marine-live-banner-regression.php
+      - name: Verify stable SEO names and private WebP reuse
+        run: |
+          php -r 'exit(function_exists("imagewebp")?0:1);'
+          php -l wp-content/plugins/github-trigger/marine-live-publish.php
+          for suite in wp-content/plugins/github-trigger/tests/marine-live-*-regression.php tests/marine-live-*-regression.php; do php "$suite" || exit 1; done
