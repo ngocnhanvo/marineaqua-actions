@@ -10,25 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Audit actual public banner image URLs before change
-        run: |
-          python3 - <<'PY'
-          import re, urllib.request, time, json
-          site='https://marine-aqua.vn'
-          for route in ('/','/trang-chu'):
-              req=urllib.request.Request(site+route+'?banner_audit='+str(time.time_ns()),headers={'Cache-Control':'no-cache'})
-              with urllib.request.urlopen(req,timeout=20) as res:
-                  html=res.read().decode()
-              sections=re.findall(r'<section[^>]*data-home-banner-section[^>]*>.*?</section>',html,re.S)
-              assert sections, 'Marine hero not found '+route
-              urls=sorted(set(re.findall(r'https://admin\.marine-aqua\.vn/wp-content/uploads/[^\s"\'<>]+', ''.join(sections))))
-              print('PUBLIC_BANNER_AUDIT route='+route+' direct_wp='+str(len(urls))+' static_webp='+str(len(re.findall(r'/images/pages/[^"\s,]+\.webp',''.join(sections)))))
-              for url in urls: print('DIRECT_WORDPRESS_IMAGE '+url)
-          PY
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/marineaqua-php
-          ref: 3c1f56726337485ead7490b0cdc4a3caa4202dc9
+          ref: 39c81d80a47a36ae3b728e7d22ce33a4e35c97cb
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
-      - run: php wp-content/plugins/github-trigger/tests/marine-live-banner-regression.php
+      - name: Run source tests, actual WebP and Live Build regressions
+        run: |
+          php -r 'exit(function_exists("imagewebp")?0:1);'
+          php -l wp-content/plugins/github-trigger/marine-live-publish.php
+          php -l wp-content/plugins/github-trigger/marine-live-worker.php
+          for suite in wp-content/plugins/github-trigger/tests/marine-live-*-regression.php tests/marine-live-*-regression.php; do php "$suite" || exit 1; done
