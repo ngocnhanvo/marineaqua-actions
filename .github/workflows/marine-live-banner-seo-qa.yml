@@ -1,0 +1,19 @@
+name: Marine SEO banner naming regression
+on:
+  push:
+    branches: ['qa/live-banner-seo-names-20261223']
+    paths: ['.github/workflows/marine-live-banner-seo-qa.yml']
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/marineaqua-php
+          ref: c32f5d4e07bc10044e01be86baa3d573fc8b5a69
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - run: php wp-content/plugins/github-trigger/tests/marine-live-banner-regression.php
