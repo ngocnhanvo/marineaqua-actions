@@ -16,7 +16,7 @@ const url=wp+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_p
     const blocked=[];
     await context.route('**/wp-json/esc-builder/v1/**',route=>{
       const req=route.request(),action=new URL(req.url()).pathname.split('/').pop();
-      if(req.method()==='POST'&&!['section-visibility','section-order','item-schema','changes','search-products'].includes(action)){
+      if(req.method()==='POST'&&!['section-visibility','section-order','item-schema','changes','search-products','editable-text'].includes(action)){
         blocked.push(action);return route.abort();
       }
       return route.continue();
