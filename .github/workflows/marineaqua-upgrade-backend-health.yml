@@ -1,0 +1,38 @@
+name: Marine upgrade backend health (READ ONLY)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/marineaqua-upgrade-backend-health.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify server bootstrap, branding and public ESC Table
+        run: |
+          python3 - <<'PY'
+          import json,time
+          from urllib.request import Request,urlopen
+          from urllib.parse import urlsplit
+          origin='https://admin.marine-aqua.vn'
+          for path,kind in [('/wp-login.php','login'),('/wp-json/esc-agent/v1/public-branding','branding'),('/wp-json/tablepress/v1/table/home_04','table')]:
+              for attempt in range(2):
+                  try:
+                      with urlopen(Request(origin+path,headers={'User-Agent':'Marine-Upgrade-Health','Cache-Control':'no-cache'}),timeout=30) as res:
+                          assert urlsplit(res.url).scheme=='https' and urlsplit(res.url).hostname=='admin.marine-aqua.vn'
+                          body=res.read(3000000)
+                          assert res.status==200 and body
+                          if kind=='login':assert b'loginform' in body
+                          elif kind=='branding':assert isinstance(json.loads(body),dict)
+                          else:
+                              val=json.loads(body);assert val.get('id')=='home_04' and isinstance(val.get('meta'),dict) and isinstance(val.get('items'),list)
+                          print('MARINE_BACKEND_'+kind.upper()+'_PASS')
+                          break
+                  except Exception as e:
+                      print('HEALTH_RETRY '+kind+' '+type(e).__name__)
+                      if attempt:raise SystemExit(1)
+                      time.sleep(2)
+          PY
