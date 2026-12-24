@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "86d9d7b994623101ee2effbb9e9322d12398cb81",
+  "reason": "Publish verified Marine Aqua Builder, chat runtime, Agent branding and section visibility renderer",
+  "request_id": "20261224T062745Z-marine-upgrades-astro"
+}
