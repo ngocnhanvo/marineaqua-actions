@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  },
+  "source_sha": "d6f1ab37220911b739c3ffb8d8ae831e23221534",
+  "reason": "Publish verified Marine Live Build, Builder, Agent, chat and section visibility PHP upgrades",
+  "request_id": "20261224T061850Z-marine-upgrades-php"
+}
