@@ -1,0 +1,7 @@
+{
+  "site": "marine-aqua.vn",
+  "php_sha": "d6f1ab37220911b739c3ffb8d8ae831e23221534",
+  "astro_sha": "86d9d7b994623101ee2effbb9e9322d12398cb81",
+  "read_only": true,
+  "scope": "Marine existing admin and storefront UI; intercepted visibility saves and chat traffic, no customer content changes"
+}
