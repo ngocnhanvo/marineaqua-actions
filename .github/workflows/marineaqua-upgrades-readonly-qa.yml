@@ -1,0 +1,43 @@
+name: Marine Aqua upgrade UI verification (READ ONLY)
+on:
+  push:
+    branches: [main]
+    paths: ['qa-requests/marine-upgrades-*.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  admin:
+    if: github.repository == 'ngocnhanvo/marineaqua-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Verify deployed visibility, native read and admin settings
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/marineaqua-upgrades-admin-qa.cjs
+  chat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/marineaqua-astro
+          ref: 86d9d7b994623101ee2effbb9e9322d12398cb81
+          path: source-astro
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Mocked actual public chat acceptance (no paid model calls)
+        env:
+          MARINE_AGENT_TEST_URL: https://marine-aqua.vn/
+        run: node source-astro/scripts/marine-agent-chat-browser.test.mjs
