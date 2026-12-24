@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/marineaqua-live-build-rehearsal.yml'
       - 'scripts/marineaqua-live-build-rehearsal.mjs'
+      - 'scripts/marineaqua-live-worker-rehearsal.mjs'
 permissions:
   contents: read
 concurrency:
@@ -22,14 +23,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/marineaqua-astro
-          ref: 0bd301adb7b32375457e00c04f5746ad8b9c7ee1
+          ref: 86d9d7b994623101ee2effbb9e9322d12398cb81
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: astro
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/marineaqua-php
-          ref: 45013da0d3417348def7c4597b68aaf1559a3421
+          ref: d6f1ab37220911b739c3ffb8d8ae831e23221534
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: wp
           persist-credentials: false
@@ -64,10 +65,49 @@ jobs:
           php -l wp/wp-content/plugins/github-trigger/marine-live-worker.php
           php -l wp/marineaqua-unzip.php
           php wp/tests/marine-product-media-version.test.php
+          set -euo pipefail
+          php -l wp/wp-content/plugins/esc-visual-builder/includes/section-visibility.php
+          php -l wp/wp-content/themes/vibe-code-theme/inc/tablepress/endpoint.php
+          php wp/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php | grep -Fx MARINE_SECTION_VISIBILITY_SCOPE_PASS
+          php wp/tests/marine-agent-nonadmin-bootstrap.test.php | grep -Fx MARINE_NONADMIN_MU_BOOTSTRAP_NO_OUTPUT_PASS
+          php wp/tests/marine-agent-public-settings.test.php
+          php wp/tests/marine-agent-conversations.test.php
+          php wp/wp-content/mu-plugins/tests/marine-agent-stream-progress-regression.php | grep -Fx MARINE_AGENT_STREAM_PROGRESS_REGRESSION_PASS
+          php wp/wp-content/plugins/github-trigger/tests/marine-live-admin-status-regression.php
+          php wp/wp-content/plugins/github-trigger/tests/marine-live-admin-loader-regression.php
+          node wp/wp-content/plugins/github-trigger/tests/marine-live-admin-status.browser.test.cjs
+          php -l wp/wp-content/mu-plugins/marine-agent-conversations.php
+          php -l wp/wp-content/mu-plugins/marine-agent-public-settings.php
+          php -l wp/wp-content/mu-plugins/marine-live-admin-loader.php
+          php -l wp/wp-content/mu-plugins/esc-agent.php
+          php -l wp/wp-content/mu-plugins/esc-agent/src/Core/Agent.php
+          php -l wp/wp-content/mu-plugins/esc-agent/src/Core/MarineAgentSettings.php
+          php -l wp/wp-content/mu-plugins/esc-agent/src/Core/Context.php
+          php -l wp/wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
+          php -l wp/wp-content/mu-plugins/esc-agent/src/Core/TelemetryPlanner.php
+          php -l wp/wp-content/mu-plugins/esc-multilingual-admin.php
+          php -l wp/wp-content/mu-plugins/esc-visual-builder-page-shortcut.php
+          php -l wp/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
+          php -l wp/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          php -l wp/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          php -l wp/wp-content/plugins/esc-visual-builder/includes/site-config.php
+          php -l wp/wp-content/plugins/github-trigger/marine-live-admin-status.php
+          php -l wp/wp-content/plugins/github-trigger/marine-live-read-model.php
+          php -l wp/wp-content/plugins/github-trigger/marine-live-setting.php
+          php -l wp/wp-content/plugins/github-trigger/marine-live-worker.php
+          php -l wp/wp-content/plugins/github-trigger/vcs-build-trigger.php
+          php -l wp/wp-content/plugins/github-trigger/vcs-hook.php
+          php wp/wp-content/plugins/esc-visual-builder/tests/items-and-sections.test.php
+          php wp/wp-content/plugins/esc-visual-builder/tests/item-ui-script.test.php > /tmp/marine-builder-item-ui.js
+          node --check /tmp/marine-builder-item-ui.js
+          git -C wp rev-parse HEAD
           bash -n /dev/null
           cd astro
           node --test scripts/marine-live-*.test.mjs
           pnpm install --frozen-lockfile --prefer-offline
+          node --test scripts/marine-section-visibility.test.mjs scripts/marine-agent-chat-runtime.test.mjs
+          pnpm exec vitest run src/lib/marineAgentBranding.test.ts src/lib/wordpress/builderItemAjax.test.ts
+          git rev-parse HEAD
       - name: Rehearse published home render with local WordPress-authored ticket (no production writes)
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}

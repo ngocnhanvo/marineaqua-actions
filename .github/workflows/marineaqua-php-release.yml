@@ -65,6 +65,38 @@ jobs:
           php source-php/tests/visual-builder-product-section-title.test.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/items-and-sections.test.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/section-visibility.php
+          php -l source-php/wp-content/themes/vibe-code-theme/inc/tablepress/endpoint.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php | grep -Fx MARINE_SECTION_VISIBILITY_SCOPE_PASS
+          php source-php/tests/marine-agent-nonadmin-bootstrap.test.php | grep -Fx MARINE_NONADMIN_MU_BOOTSTRAP_NO_OUTPUT_PASS
+          php source-php/tests/marine-agent-public-settings.test.php
+          php source-php/tests/marine-agent-conversations.test.php
+          php source-php/wp-content/mu-plugins/tests/marine-agent-stream-progress-regression.php | grep -Fx MARINE_AGENT_STREAM_PROGRESS_REGRESSION_PASS
+          php source-php/wp-content/plugins/github-trigger/tests/marine-live-admin-status-regression.php
+          php source-php/wp-content/plugins/github-trigger/tests/marine-live-admin-loader-regression.php
+          node source-php/wp-content/plugins/github-trigger/tests/marine-live-admin-status.browser.test.cjs
+          php -l source-php/wp-content/mu-plugins/marine-agent-conversations.php
+          php -l source-php/wp-content/mu-plugins/marine-agent-public-settings.php
+          php -l source-php/wp-content/mu-plugins/marine-live-admin-loader.php
+          php -l source-php/wp-content/mu-plugins/esc-agent.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/Agent.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/MarineAgentSettings.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/Context.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/TelemetryPlanner.php
+          php -l source-php/wp-content/mu-plugins/esc-multilingual-admin.php
+          php -l source-php/wp-content/mu-plugins/esc-visual-builder-page-shortcut.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/site-config.php
+          php -l source-php/wp-content/plugins/github-trigger/marine-live-admin-status.php
+          php -l source-php/wp-content/plugins/github-trigger/marine-live-read-model.php
+          php -l source-php/wp-content/plugins/github-trigger/marine-live-setting.php
+          php -l source-php/wp-content/plugins/github-trigger/marine-live-worker.php
+          php -l source-php/wp-content/plugins/github-trigger/vcs-build-trigger.php
+          php -l source-php/wp-content/plugins/github-trigger/vcs-hook.php
+          git -C source-php rev-parse HEAD
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/text-editor-ui.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/image-editor-ui.php

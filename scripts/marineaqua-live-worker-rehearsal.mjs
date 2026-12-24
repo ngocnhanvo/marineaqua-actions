@@ -84,6 +84,40 @@ try {
  assert.ok(publicPage.includes('data-tablepress-preview="'+tableId+'"'));
  const state=JSON.parse(await fs.readFile(path.join(path.dirname(root),'.marineaqua-live/current.json'),'utf8'));
  assert.equal(state.pages['/'],publicPage,'actual standalone Node serves published overlay');
+ // Exercise exact hidden and re-shown fragments through this tenant's real format-1 renderer.
+ const routes=[...new Set(manifest.tables[tableId].map(row=>row.path))];
+ const pageIds={};
+ for(const route of routes){
+   const slug=manifest.routes[route].replace(/^\/+|\/+$/g,'');
+   const snapshot=JSON.parse(await fs.readFile(path.join(root,'client/data','page-'+(slug||'default')+'.json'),'utf8'));
+   pageIds[route]=Number(snapshot.id);
+   assert.ok(Number.isSafeInteger(pageIds[route])&&pageIds[route]>0,'verified deployed Page ID');
+ }
+ const apply=async(mask,tag)=>{
+   table.meta={...table.meta,section_visibility:mask};
+   await fs.writeFile(wpTableFile,JSON.stringify(table));
+   await fs.writeFile(queue,JSON.stringify([{...event,event_id:'fixture-mask-'+tag}]));
+   assert.equal(await runSwitch('1'),'published');
+   assert.deepEqual(JSON.parse(await fs.readFile(queue,'utf8')),[]);
+   for(const route of routes){
+     const response=await fetch(local+route);
+     assert.ok(response.ok);
+     const html=await response.text();
+     for(const mount of manifest.tables[tableId].filter(row=>row.path===route)){
+       const left='<!--marine-live:'+mount.key+':begin-->',right='<!--marine-live:'+mount.key+':end-->';
+       assert.ok(html.includes(left)&&html.includes(right),tag+' retains mount markers');
+       const fragment=html.split(left)[1].split(right)[0];
+       if(mask.global_hidden||mask.page_ids.includes(pageIds[route]))assert.equal(fragment,'',tag+' hidden public fragment');
+       else assert.ok(fragment.includes('data-tablepress-preview="'+tableId+'"'),tag+' visible public fragment');
+     }
+     assert.doesNotMatch(html,/data-esc-builder-visibility-label/);
+   }
+ };
+ await apply({global_hidden:false,page_ids:[pageIds['/']]},'page-hide');
+ await apply({global_hidden:true,page_ids:[pageIds['/']]},'global-hide');
+ await apply({global_hidden:false,page_ids:[pageIds['/']]},'global-show');
+ await apply({global_hidden:false,page_ids:[]},'restore');
+ console.log('MARINE_SECTION_VISIBILITY_LIVE_E2E_PASS private worker fixture, independent scopes, re-show, journal ACK');
  const affected=manifest.tables[tableId].length;
  console.log('PASS: deployed-layout fixture OFF retained queue, ON updated public home via PHP -> Astro -> overlay; affected mounts='+affected+'; no production writes');
 } finally {
