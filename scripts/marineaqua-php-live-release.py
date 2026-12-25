@@ -68,6 +68,9 @@ FILES = (
     "wp-content/plugins/esc-visual-builder/includes/page-title-ui.php",
 )
 ESC_AI_FILES = (
+    "wp-content/mu-plugins/esc-agent/src/Core/MarineAgentSettings.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/Planner.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/AgentSynthesisPrompt.php",
     "wp-content/mu-plugins/esc-agent/src/Core/LlmProviderConfig.php",
     "wp-content/mu-plugins/esc-agent/src/Core/OpenAICompatibleProviderClient.php",
     "wp-content/mu-plugins/esc-agent/src/Core/TelemetryPlanner.php",
