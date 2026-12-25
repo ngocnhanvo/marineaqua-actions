@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_ESC_AI"
+  },
+  "source_sha": "f623cc8fa2a14b311d40a0ce044152587ce35ffc",
+  "reason": "Release editable public Planner and synthesis business prompts with immutable skill and evidence contracts",
+  "request_id": "20261225T031412Z-marine-public-prompts"
+}
