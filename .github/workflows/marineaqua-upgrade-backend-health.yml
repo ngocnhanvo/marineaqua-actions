@@ -2,7 +2,7 @@ name: Marine upgrade backend health (READ ONLY)
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/marineaqua-upgrade-backend-health.yml']
+    paths: ['.github/workflows/marineaqua-upgrade-backend-health.yml', 'scripts/marineaqua-public-prompts-http-qa.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,3 +36,17 @@ jobs:
                       if attempt:raise SystemExit(1)
                       time.sleep(2)
           PY
+
+  public-prompts-admin:
+    if: github.event_name == 'push' && github.repository == 'ngocnhanvo/marineaqua-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify actual authenticated public prompt settings via native HTTPS
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: python3 scripts/marineaqua-public-prompts-http-qa.py
