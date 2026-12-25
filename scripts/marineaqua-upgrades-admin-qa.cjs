@@ -81,8 +81,8 @@ const url=wp+'/wp-admin/edit.php?post_type=page&page=esc-visual-builder&esc_vb_p
   assert(live?.ok&&live.success&&live.enabled&&typeof live.active==='boolean','Live Build status unavailable');
   assert(!live.keys.some(k=>/token|secret|password|event_id|session|path/i.test(k)));
   await p.goto(wp+'/wp-admin/tools.php?page=marine-agent-settings',{waitUntil:'domcontentloaded'});
-  assert(await p.getByRole('heading',{name:'Cấu hình AI Agent Marine Aqua'}).count());
-  for(const field of ['#marine-queue-planner','#marine-queue-synthesis','#marine-prompt-planner','#marine-brand-icon-select'])assert(await p.locator(field).count(),'Missing '+field);
+  assert.equal(new URL(p.url()).searchParams.get('page'),'esc-ai-admin-models');
+  for(const field of ['#marine-llm-queues','#marine-prompt-planner','#marine-brand-icon-select'])assert(await p.locator(field).count(),'Missing '+field);
   await p.goto(wp+'/wp-admin/tools.php?page=marine-agent-conversations',{waitUntil:'domcontentloaded'});
   assert(await p.getByRole('heading',{name:'Hội thoại AI'}).count());
   const config=await c.request.get(client+'/api/agent/public-config');assert.equal(config.status(),200);

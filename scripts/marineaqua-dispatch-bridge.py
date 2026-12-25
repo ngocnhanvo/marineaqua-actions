@@ -58,7 +58,7 @@ def valid_request(doc: object) -> dict:
         raise BridgeError("An exact, 40-character source_sha is required")
     if action == "workflow_dispatch":
         if (doc["workflow"] != TARGETS[action]["workflow"] or doc["ref"] != "main" or
-                doc["inputs"] not in ({"confirm": "DEPLOY_PHP"}, {"confirm": "DEPLOY_RECEIVER"}, {"confirm": "DEPLOY_CHECKOUT_PROFILE"})):
+                doc["inputs"] not in ({"confirm": "DEPLOY_PHP"}, {"confirm": "DEPLOY_RECEIVER"}, {"confirm": "DEPLOY_CHECKOUT_PROFILE"}, {"confirm": "DEPLOY_ESC_AI"})):
             raise BridgeError("PHP workflow, branch or confirmation does not match the release contract")
     else:
         if (doc["event_type"] != "wp_trigger_build" or
@@ -192,8 +192,10 @@ def execute(doc: dict, gh: GitHub, *, sleeper=time.sleep) -> dict:
     if run.get("conclusion") != "success":
         raise BridgeError(f"Production target run {run_id} ended {run.get('conclusion')}")
     jobs = gh.run_jobs(run_id)
-    if not jobs or any(job.get("conclusion") != "success" for job in jobs):
+    if not jobs or any(job.get("conclusion") != "success" and not (job.get("conclusion") == "skipped" and job.get("name") in {"builder-browser-readback", "esc-ai-qa" if doc.get("inputs", {}).get("confirm") != "DEPLOY_ESC_AI" else ""}) for job in jobs):
         raise BridgeError(f"Run {run_id} has non-successful jobs")
+    if doc.get("inputs", {}).get("confirm") == "DEPLOY_ESC_AI" and not {"wordpress-php", "esc-ai-qa"}.issubset({j["name"] for j in jobs if j.get("conclusion") == "success"}):
+        raise BridgeError("Marine ESC AI release requires both PHP and authenticated QA")
     print(f"DISPATCH_TARGET_RUN=SUCCESS run_id={run_id}", flush=True)
     return {"action": doc["action"], "run_id": run_id, "url": run.get("html_url"),
             "source_sha": current, "target_jobs": [j["name"] for j in jobs],

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type DEPLOY_PHP, DEPLOY_RECEIVER, or DEPLOY_CHECKOUT_PROFILE (no Astro build)'
+        description: 'Type DEPLOY_PHP, DEPLOY_RECEIVER, DEPLOY_ESC_AI, or DEPLOY_CHECKOUT_PROFILE (no Astro build)'
         required: true
         type: string
 permissions:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   wordpress-php:
-    if: github.repository == 'ngocnhanvo/marineaqua-actions' && (inputs.confirm == 'DEPLOY_PHP' || inputs.confirm == 'DEPLOY_RECEIVER' || inputs.confirm == 'DEPLOY_CHECKOUT_PROFILE')
+    if: github.repository == 'ngocnhanvo/marineaqua-actions' && (inputs.confirm == 'DEPLOY_PHP' || inputs.confirm == 'DEPLOY_RECEIVER' || inputs.confirm == 'DEPLOY_CHECKOUT_PROFILE' || inputs.confirm == 'DEPLOY_ESC_AI')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     outputs:
@@ -132,6 +132,33 @@ jobs:
           php -l source-php/wp-content/plugins/github-trigger/tests/build-status-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/build-status-regression.php
           test "$(cat source-php/marineaqua-unzip-v2.ready)" = 'MARINEAQUA_ASTRO_UNZIP_PROTOCOL=2'
+          python3 -m py_compile scripts/marineaqua-php-live-release.py
+      - name: Validate Marine ESC AI contracts and existing public behavior
+        if: inputs.confirm == 'DEPLOY_ESC_AI' || inputs.confirm == 'DEPLOY_PHP'
+        run: |
+          set -euo pipefail
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/LlmProviderConfig.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/OpenAICompatibleProviderClient.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/TelemetryPlanner.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/RagIndex.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/Agent.php
+          php -l source-php/wp-content/mu-plugins/marine-agent-public-settings.php
+          php -l source-php/wp-content/mu-plugins/marine-agent-conversations.php
+          php -l source-php/wp-content/mu-plugins/marine-ai-admin-runtime.php
+          php -l source-php/wp-content/mu-plugins/marine-ai-key-vault.php
+          php -l source-php/wp-content/mu-plugins/marine-ai-llm-manager.php
+          php -l source-php/wp-content/mu-plugins/marine-ai-menu-compat.php
+          php -l source-php/wp-content/mu-plugins/esc-agent-admin-history.php
+          php -l source-php/wp-content/mu-plugins/esc-ai-admin-agent.php
+          php -l source-php/wp-content/mu-plugins/esc-ai-connector.php
+          php -l source-php/wp-content/mu-plugins/esc-zz-agent-rag.php
+          php source-php/tests/marine-esc-ai-contract.php
+          php source-php/tests/marine-agent-public-settings.test.php
+          php source-php/tests/marine-agent-conversations.test.php
+          php source-php/tests/marine-agent-nonadmin-bootstrap.test.php
+          php source-php/tests/marine-agent-bm25-rag.test.php
+          php source-php/tests/marine-agent-rag-locale.test.php
+          php source-php/wp-content/mu-plugins/tests/marine-agent-stream-progress-regression.php
           python3 -m py_compile scripts/marineaqua-php-live-release.py
       - name: Release only MARINE AQUA WordPress PHP files with protected FTPS
         id: release
@@ -291,3 +318,25 @@ jobs:
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
         run: node scripts/marineaqua-builder-admin-production.cjs
+
+  esc-ai-qa:
+    needs: wordpress-php
+    if: inputs.confirm == 'DEPLOY_ESC_AI'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+      - name: Verify Marine ESC AI administration without content writes
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/marineaqua-esc-ai-production.cjs

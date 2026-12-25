@@ -88,6 +88,12 @@ class BridgeTests(unittest.TestCase):
             with self.subTest(override=override), self.assertRaises(BridgeError):
                 valid_request({**PHP, **override})
 
+    def test_scoped_esc_ai_contract(self):
+        request = {**PHP, "inputs": {"confirm": "DEPLOY_ESC_AI"}}
+        self.assertEqual(valid_request(request), request)
+        with self.assertRaises(BridgeError):
+            valid_request({**request, "inputs": {"confirm": "DEPLOY_ESC_AI", "extra": "unsafe"}})
+
     def test_astro_contract(self):
         self.assertEqual(valid_request(ASTRO), ASTRO)
         for override in [

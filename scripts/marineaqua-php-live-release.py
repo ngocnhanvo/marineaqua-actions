@@ -67,6 +67,23 @@ FILES = (
     "wp-content/plugins/esc-visual-builder/includes/page-title.php",
     "wp-content/plugins/esc-visual-builder/includes/page-title-ui.php",
 )
+ESC_AI_FILES = (
+    "wp-content/mu-plugins/esc-agent/src/Core/LlmProviderConfig.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/OpenAICompatibleProviderClient.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/TelemetryPlanner.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/RagIndex.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/Agent.php",
+    "wp-content/mu-plugins/marine-agent-public-settings.php",
+    "wp-content/mu-plugins/marine-agent-conversations.php",
+    "wp-content/mu-plugins/marine-ai-admin-runtime.php",
+    "wp-content/mu-plugins/marine-ai-key-vault.php",
+    "wp-content/mu-plugins/marine-ai-llm-manager.php",
+    "wp-content/mu-plugins/marine-ai-menu-compat.php",
+    "wp-content/mu-plugins/esc-agent-admin-history.php",
+    "wp-content/mu-plugins/esc-ai-admin-agent.php",
+    "wp-content/mu-plugins/esc-ai-connector.php",
+    "wp-content/mu-plugins/esc-zz-agent-rag.php",
+)
 scope = os.environ.get("MARINEAQUA_PHP_RELEASE_SCOPE", "DEPLOY_PHP")
 if scope == "DEPLOY_RECEIVER":
     FILES = FILES[:2]  # Protocol marker is unchanged; do not write unrelated WordPress files.
@@ -75,7 +92,11 @@ elif scope == "DEPLOY_CHECKOUT_PROFILE":
         "wp-content/mu-plugins/disable-plugins-for-api.php",
         "wp-content/themes/vibe-code-theme/inc/cart/cart_endpoint.php",
     )
-elif scope != "DEPLOY_PHP":
+elif scope == "DEPLOY_ESC_AI":
+    FILES = ESC_AI_FILES
+elif scope == "DEPLOY_PHP":
+    FILES = tuple(dict.fromkeys(FILES + ESC_AI_FILES))
+else:
     raise ValueError("Unknown Marine Aqua PHP release scope")
 raw = os.environ.get("FTP_SERVER", "").strip()
 if "://" not in raw:
