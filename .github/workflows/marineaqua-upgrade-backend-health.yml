@@ -2,7 +2,7 @@ name: Marine upgrade backend health (READ ONLY)
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/marineaqua-upgrade-backend-health.yml', 'scripts/marineaqua-public-prompts-http-qa.py']
+    paths: ['.github/workflows/marineaqua-upgrade-backend-health.yml', 'scripts/marineaqua-public-prompts-http-qa.py', 'scripts/marineaqua_qa_dns.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,10 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Verify server bootstrap, branding and public ESC Table
         run: |
           python3 - <<'PY'
-          import json,time
+          import json,time,sys
+          sys.path.insert(0,'scripts')
+          from marineaqua_qa_dns import install_dns_fallback
+          install_dns_fallback(('admin.marine-aqua.vn',))
           from urllib.request import Request,urlopen
           from urllib.parse import urlsplit
           origin='https://admin.marine-aqua.vn'

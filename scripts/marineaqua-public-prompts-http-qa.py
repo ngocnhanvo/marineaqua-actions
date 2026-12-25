@@ -7,6 +7,8 @@ import ssl
 import urllib.parse
 import urllib.request
 
+from marineaqua_qa_dns import install_dns_fallback
+install_dns_fallback(("admin.marine-aqua.vn",))
 ORIGIN = "https://admin.marine-aqua.vn"
 ADMIN = ORIGIN + "/wp-admin/admin.php?page=esc-ai-admin-models"
 def approved(url):
