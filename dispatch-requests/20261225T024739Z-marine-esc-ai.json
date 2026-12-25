@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "workflow": "marineaqua-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_ESC_AI"
+  },
+  "source_sha": "e1dbb879acefea2dbfbe845e6497f94c7eb284b6",
+  "reason": "Synchronize Aqua ESC AI administration features, with Marine-only credentials and local data",
+  "request_id": "20261225T024739Z-marine-esc-ai"
+}
