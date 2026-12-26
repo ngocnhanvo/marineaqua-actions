@@ -1,0 +1,76 @@
+name: Marine ESC Table home_00 image dimensions (read-only)
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/marine-home00-image-dimensions.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read:
+    if: github.repository == 'ngocnhanvo/marineaqua-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect canonical WordPress TablePress REST and native editor
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund playwright
+          npx playwright install chromium --with-deps >/dev/null
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const wp='https://admin.marine-aqua.vn',table='home_00';
+          const positive=v=>{const n=Number(v);return Number.isInteger(n)&&n>0?n:null};
+          const imageData=(v)=>{
+            if(v&&typeof v==='object')return {format:'object',width:positive(v.width),height:positive(v.height),file:String(v.src||'').split('/').pop().split('?')[0]};
+            const tag=String(v||'').match(/<img\b[^>]*>/i)?.[0]||'';
+            const attr=n=>tag.match(new RegExp('\\s'+n+'\\s*=\\s*["\\x27]([^"\\x27]*)["\\x27]','i'))?.[1]||'';
+            return {format:tag?'img-html':'other',width:positive(attr('width')),height:positive(attr('height')),widthDeclared:!!attr('width'),heightDeclared:!!attr('height'),file:attr('src').split('/').pop().split('?')[0]};
+          };
+          let restRows=null,nativeRows=null;
+          const browser=await chromium.launch({headless:true});
+          try {
+            const page=await browser.newPage({viewport:{width:1440,height:1000}});
+            page.setDefaultTimeout(25000);
+            await page.route(wp+'/wp-admin/admin-ajax.php',route=>{
+              const p=new URLSearchParams(route.request().postData()||'');
+              return p.get('action')==='tablepress_save_table'?route.abort():route.continue();
+            });
+            for(let i=0;i<3&&!restRows;i++){
+              try{
+                const resp=await page.request.get(wp+'/wp-json/tablepress/v1/table/'+table,{headers:{'Cache-Control':'no-cache'},timeout:25000});
+                assert.equal(resp.status(),200);const raw=await resp.json();
+                assert.equal(raw.id,table);assert(Array.isArray(raw.items)&&raw.items.length>0);
+                restRows=raw.items.map((r,i)=>({row:i,title:String(r.title||''),mobile:String(r.mobile??''),...imageData(r.image)}));
+                console.log('MARINE_HOME00_WP_REST='+JSON.stringify(restRows));
+              }catch(e){console.log('MARINE_HOME00_REST_ATTEMPT '+(i+1)+' '+e.message.split('\n')[0].slice(0,220));}
+            }
+            try{
+              assert(process.env.WP_ADMIN_USERNAME&&process.env.WP_ADMIN_PASSWORD,'No editor credentials');
+              await page.goto(wp+'/wp-login.php',{waitUntil:'domcontentloaded',timeout:40000});
+              assert.equal(new URL(page.url()).origin,wp);
+              if(await page.locator('#user_login').isVisible()){
+                await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);
+                await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
+                await page.locator('#wp-submit').click();
+                await page.waitForLoadState('domcontentloaded');
+              }
+              assert(!page.url().includes('wp-login.php'),'WordPress login not confirmed');
+              await page.goto(wp+'/wp-admin/admin.php?page=tablepress&action=edit&table_id='+table,{waitUntil:'domcontentloaded',timeout:40000});
+              await page.waitForFunction(t=>window.tp?.table?.id===t&&Array.isArray(window.tp?.editor?.options?.data),table,{timeout:20000});
+              const d=await page.evaluate(()=>{const tp=window.tp;return {id:tp.table.id,data:tp.table.data,editorMatches:JSON.stringify(tp.editor.options.data)===JSON.stringify(tp.table.data)}});
+              assert.equal(d.id,table);assert(d.editorMatches);assert(Array.isArray(d.data[0]));
+              const head=d.data[0],ix=head.indexOf('image'),tx=head.indexOf('title'),mx=head.indexOf('mobile');assert(ix>=0);
+              nativeRows=d.data.slice(2).map((r,i)=>({row:i,title:String(r[tx]??''),mobile:String(r[mx]??''),...imageData(r[ix])}));
+              console.log('MARINE_HOME00_WP_NATIVE='+JSON.stringify(nativeRows));
+            }catch(e){console.log('MARINE_HOME00_NATIVE_UNVERIFIED='+e.message.split('\n')[0].slice(0,220));}
+            assert(restRows||nativeRows,'No authoritative WordPress data could be read');
+            if(restRows&&nativeRows)assert.deepEqual(restRows.map(r=>[r.width,r.height]),nativeRows.map(r=>[r.width,r.height]));
+            console.log('MARINE_HOME00_IMAGE_DIMENSIONS=PASS rest='+Boolean(restRows)+' native='+Boolean(nativeRows)+' no_save=true');
+          }finally{await browser.close()}
+          JS
