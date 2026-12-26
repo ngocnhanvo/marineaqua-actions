@@ -76,7 +76,7 @@ jobs:
             }finally{await context.close()}
           }
           try{
-            if(live){const res=await fetch(site+'/marineaqua-staging-build.json?cls='+Date.now(),{cache:'no-store'});assert(res.ok());const marker=await res.json();assert.equal(marker.commit,expected,'Live source does not match reviewed commit');console.log('MARINE_CLS_EXACT_SHA=PASS '+expected);}
+            if(live){const res=await fetch(site+'/marineaqua-staging-build.json?cls='+Date.now(),{cache:'no-store'});assert(res.ok);const marker=await res.json();assert.equal(marker.commit,expected,'Live source does not match reviewed commit');console.log('MARINE_CLS_EXACT_SHA=PASS '+expected);}
             await run(390,844,true);await run(360,800,true);await run(430,932,true);await run(1366,768,false,true);
             console.log('MARINE_HERO_CLS='+ (live?'PRODUCTION_PASS':'LOCAL_CSS_PREFLIGHT_PASS'));
           }finally{await browser.close()}
