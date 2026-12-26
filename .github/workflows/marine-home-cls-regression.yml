@@ -41,7 +41,7 @@ jobs:
               await p.route(/\/_astro\/[^/]+\.css(?:\?|$)/,async route=>{
                 const response=await route.fetch();let css=await response.text();
                 css=css.replace(/([^{}]*\.marine-hero-media img\s*\{)([^{}]*)(\})/g,(whole,open,props,close)=>{
-                  const updated=props.replace(/aspect-ratio\s*:\s*(?:2\.05\s*\/\s*1|auto)\s*;?/g,()=>{removed++;return ''});
+                  const updated=props.replace(/aspect-ratio\s*:\s*[^;}]+;?/g,()=>{removed++;return ''});
                   return open+updated+close;
                 });
                 await route.fulfill({response,body:css});
