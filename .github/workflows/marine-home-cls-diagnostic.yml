@@ -1,0 +1,60 @@
+name: Marine homepage CLS diagnostic (read-only)
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/marine-home-cls-diagnostic.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    if: github.repository == 'ngocnhanvo/marineaqua-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Install Chromium for public page measurement
+        run: |
+          npm install --no-audit --no-fund playwright
+          npx playwright install chromium --with-deps >/dev/null
+      - name: Record real layout shift entries and resource timing
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser=await chromium.launch({headless:true});
+          const rect=r=>[Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)];
+          async function run(label,width,height,mode){
+            const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:width<640,hasTouch:width<640});
+            const page=await context.newPage(),cdp=await context.newCDPSession(page);
+            await cdp.send('Network.enable');await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+            if(mode==='slow'){await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:95000});await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});}
+            if(mode==='font')await page.route(/\.woff2(?:\?|$)/,async r=>{await new Promise(ok=>setTimeout(ok,1800));await r.continue()});
+            if(mode==='image')await page.route(/\/images\/pages\/Red-Sea_-Ran-San-Ho-Song-Dong-[^/]+\.webp/,async r=>{await new Promise(ok=>setTimeout(ok,1800));await r.continue()});
+            if(mode==='fontblocked')await page.route(/\.woff2(?:\?|$)/,r=>r.abort());
+            await page.addInitScript(()=>{
+              window.__cls=[];window.__font=[];window.__geo=[];
+              const rec=r=>[Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)];
+              const sel=n=>{let x=n?.nodeType===1?n:n?.parentElement;return x?x.tagName+'.'+String(x.className).slice(0,110):'';};
+              new PerformanceObserver(list=>{for(const e of list.getEntries())if(!e.hadRecentInput)window.__cls.push({t:Math.round(e.startTime),v:+e.value.toFixed(5),s:e.sources.map(s=>({node:sel(s.node),prev:rec(s.previousRect),curr:rec(s.currentRect)}))})}).observe({type:'layout-shift',buffered:true});
+              for(const event of ['loading','loadingdone','loadingerror'])document.fonts.addEventListener(event,e=>window.__font.push({event,t:Math.round(performance.now()),faces:[...e.fontfaces].map(f=>[f.family,f.weight,f.status])}));
+              let last='';const tick=()=>{const el=[...document.querySelectorAll('.marine-hero-copy')].find(e=>e.getBoundingClientRect().width>0&&e.closest('figure')?.classList.contains('is-active'));if(el){const img=el.parentElement.querySelector('img'),parent=el.closest('[data-esc-builder-slide-host]');const data={copy:rec(el.getBoundingClientRect()),parent:rec(parent.getBoundingClientRect()),img:rec(img.getBoundingClientRect()),natural:[img.naturalWidth,img.naturalHeight],h2:rec(el.querySelector('h2').getBoundingClientRect()),p:rec(el.querySelector('p').getBoundingClientRect()),font:document.fonts.status};const str=JSON.stringify(data);if(str!==last){last=str;window.__geo.push({t:Math.round(performance.now()),...data})}}if(performance.now()<18000)requestAnimationFrame(tick)};requestAnimationFrame(tick);
+            });
+            try{
+              const res=await page.goto('https://marine-aqua.vn/',{waitUntil:'domcontentloaded',timeout:60000});
+              await page.waitForTimeout(mode==='slow'?11000:6500);
+              const d=await page.evaluate(()=>({title:document.title,cls:window.__cls,fonts:window.__font,geo:window.__geo,resources:performance.getEntriesByType('resource').filter(r=>/\.woff2|\.css|Red-Sea_-Ran-San-Ho-Song-Dong/.test(r.name)).map(r=>({name:r.name.split('/').pop(),start:Math.round(r.startTime),end:Math.round(r.responseEnd)})),fcp:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime||0)}));
+              let max=0,sum=0,first=0,prev=-1;for(const e of d.cls){if(prev<0||e.t-prev>1000||e.t-first>5000){first=e.t;sum=0}sum+=e.v;max=Math.max(sum,max);prev=e.t;}
+              console.log('MARINE_CLS_RESULT '+JSON.stringify({label,status:res.status(),maxCLS:+max.toFixed(5),...d}));
+            }catch(e){console.log('MARINE_CLS_ERROR '+JSON.stringify({label,error:e.message}));}finally{await context.close();}
+          }
+          try{
+            // Independent cold contexts; sequential loads avoid competition.
+            for(const [label,w,h,mode] of [
+              ['mobile-normal-1',390,844,'normal'],['mobile-normal-2',390,844,'normal'],
+              ['mobile-slow',390,844,'slow'],['mobile-360-slow',360,800,'slow'],
+              ['mobile-font-delay',390,844,'font'],['mobile-image-delay',390,844,'image'],
+              ['mobile-font-blocked',390,844,'fontblocked'],['desktop-slow',1366,768,'slow']
+            ])await run(label,w,h,mode);
+          }finally{await browser.close()}
+          JS
