@@ -1,0 +1,83 @@
+name: Marine mobile hero CLS regression
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/marine-home-cls-regression.yml, .marine-home-cls-live-request]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    if: github.repository == 'ngocnhanvo/marineaqua-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Chromium
+        run: |
+          npm install --no-audit --no-fund playwright
+          npx playwright install chromium --with-deps >/dev/null
+      - name: Assert pre-load image geometry and CLS
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          import {existsSync,readFileSync} from 'node:fs';
+          const site='https://marine-aqua.vn';
+          const live=existsSync('.marine-home-cls-live-request');
+          const expected='3bade037fe76710a4c27a3e5ebbf8ac0a9db60bb';
+          if(live)assert.equal(readFileSync('.marine-home-cls-live-request','utf8').trim(),expected);
+          const browser=await chromium.launch({headless:true});
+          async function run(width,height,slow,desktop=false){
+            const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:!desktop,hasTouch:!desktop});
+            const p=await context.newPage(),cdp=await context.newCDPSession(p);
+            await cdp.send('Network.enable');await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+            let removed=0,delayed=0;
+            if(!live){
+              await p.route(/\/_astro\/[^/]+\.css(?:\?|$)/,async route=>{
+                const response=await route.fetch();let css=await response.text();
+                css=css.replace(/([^{}]*\.marine-hero-media img\s*\{)([^{}]*)(\})/g,(whole,open,props,close)=>{
+                  const updated=props.replace(/aspect-ratio\s*:\s*(?:2\.05\s*\/\s*1|auto)\s*;?/g,()=>{removed++;return ''});
+                  return open+updated+close;
+                });
+                await route.fulfill({response,body:css});
+              });
+            }
+            if(slow)await p.route(/\/images\/pages\/Red-Sea_-Ran-San-Ho-Song-Dong-[^/]+\.webp/,async route=>{delayed++;await new Promise(r=>setTimeout(r,3000));await route.continue()});
+            await p.addInitScript(()=>{
+              window.__cls=[];window.__sample=[];
+              new PerformanceObserver(l=>{for(const e of l.getEntries())if(!e.hadRecentInput)window.__cls.push({v:e.value,t:e.startTime,src:e.sources.map(s=>s.node?.className||'')})}).observe({type:'layout-shift',buffered:true});
+              let last='';function sample(){
+                const fig=[...document.querySelectorAll('figure[data-home-slide].is-active')].find(el=>el.getBoundingClientRect().width>0);
+                const img=fig?.querySelector('.marine-hero-media img'),copy=fig?.querySelector('.marine-hero-copy');
+                if(img&&copy&&getComputedStyle(img).objectFit==='contain'){
+                  const i=img.getBoundingClientRect(),c=copy.getBoundingClientRect();
+                  const d={width:Math.round(i.width),height:Math.round(i.height),copyY:Math.round(c.y),natural:img.naturalWidth,attrW:Number(img.getAttribute('width')),attrH:Number(img.getAttribute('height')),ratio:getComputedStyle(img).aspectRatio};
+                  const s=JSON.stringify(d);if(s!==last){last=s;window.__sample.push({t:Math.round(performance.now()),...d})}
+                }
+                if(performance.now()<12000)requestAnimationFrame(sample);
+              }requestAnimationFrame(sample);
+            });
+            try{
+              const r=await p.goto(site+'/',{waitUntil:'domcontentloaded',timeout:55000});assert.equal(r.status(),200);
+              await p.waitForTimeout(slow?5500:2500);
+              const d=await p.evaluate(()=>({samples:window.__sample,shifts:window.__cls,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth}));
+              const before=d.samples.find(x=>x.natural===0&&x.width>0),after=d.samples.find(x=>x.natural>0&&x.width>0);
+              let max=0,sum=0,first=0,prev=-1;for(const e of d.shifts){if(prev<0||e.t-prev>1000||e.t-first>5000){first=e.t;sum=0}sum+=e.v;max=Math.max(sum,max);prev=e.t}
+              console.log('MARINE_CLS_REGRESSION '+JSON.stringify({live,width,height,slow,removed,delayed,before,after,maxCLS:max,shifts:d.shifts,overflow:d.scrollWidth-d.viewport}));
+              assert(after,'Hero image did not render');
+              if(!live)assert.equal(removed,2,'Expected two original CSS overrides replaced locally');
+              if(slow){assert(delayed>0,'Image delay did not run');assert(before,'No image-not-loaded sample captured');assert.equal(before.attrW,1086);assert.equal(before.attrH,1448);assert(Math.abs(before.height-before.width*before.attrH/before.attrW)<=1,'CMS ratio not reserved');assert(Math.abs(before.height-after.height)<=1,'Image height changed');assert(Math.abs(before.copyY-after.copyY)<=1,'Hero copy moved');}
+              assert(max<0.01,'Unexpected CLS '+max);assert(d.scrollWidth<=d.viewport+1,'Horizontal overflow');
+            }finally{await context.close()}
+          }
+          try{
+            if(live){const res=await fetch(site+'/marineaqua-staging-build.json?cls='+Date.now(),{cache:'no-store'});assert(res.ok());const marker=await res.json();assert.equal(marker.commit,expected,'Live source does not match reviewed commit');console.log('MARINE_CLS_EXACT_SHA=PASS '+expected);}
+            await run(390,844,true);await run(360,800,true);await run(430,932,true);await run(1366,768,false,true);
+            console.log('MARINE_HERO_CLS='+ (live?'PRODUCTION_PASS':'LOCAL_CSS_PREFLIGHT_PASS'));
+          }finally{await browser.close()}
+          JS
