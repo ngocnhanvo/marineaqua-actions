@@ -1,27 +1,21 @@
-# Phản hồi ChatGPT mới nhất
+# Marine Aqua — Kiểm tra CLS Hero mobile
 
-- Thời điểm: 2026-11-14 09:07 (Asia/Ho_Chi_Minh)
-- Project: marine-aqua.vn
-- Repository: ngocnhanvo/marineaqua-actions
-- Branch: main
-- Lưu phản hồi: SAVED
-- Checkpoint: docs/visual-builder-sitewide-audit-checkpoint.md
-- Current verified run: 43544215923 SUCCESS
+- 2026-12-26 10:31 ICT. Project marine-aqua.vn. Astro source edac2eb4d1e4bd4cff5447d562ff72a8782687c4, Knowledge 5a253bb934c4d5a7a5d46e4623e2163a8f85f4c1.
+- Read-only browser diagnostic run 51890547092/job/160430731518, 8 independent cold context runs HTTP 200. Mobile normal twice, mobile slow 390/360, font delayed, font blocked, desktop slow all CLS 0. On mobile delayed hero image 1800ms, CLS 0.54092, copy y=87→607 (520px shift), image height=0→520px, parent=346→866px, natural size 389x519. Font already loaded at 1336ms, shift 2763ms as hero image available; not font in this reproduction.
+- Source src/styles/marine-aqua-approved.css lines 733–739 mobile img override height:auto; max-height:none; aspect-ratio:auto overrides dimensions reserved by image width/height attributes in src/astro/tablepress/Home_00.astro. Need preserve per-CMS-image intrinsic ratio, verify correct bbox before decode, preserve source responsive picture and full image, no forced crop. No Astro/PHP/CMS changes. Diagnosis only; no production release.
 
-## Phản hồi nguyên văn dự định gửi
+Tìm ra nguyên nhân rồi ông. **Lỗi CLS do ảnh banner mobile tải chậm, không phải do font.**
 
-## Tiếp tục Marine Aqua — 14/11/2026
+Mình đo 8 lượt trên production:
+- Tải bình thường, mạng chậm, thử trì hoãn font: CLS = **0**.
+- Khi cố tình làm ảnh banner chậm 1,8 giây: CLS = **0,541**. Đúng khối `marine-hero-copy` trong ảnh ông gửi bị đẩy xuống **520px**.
 
-Đã khôi phục checkpoint trước và đối chiếu Knowledge, Astro, PHP, Actions, không lặp lại các bước contact/production QA đã PASS.
+CSS đang đặt `aspect-ratio: auto`, làm trình duyệt không giữ sẵn chiều cao ảnh trước khi tải xong. Đó là lý do lỗi lúc có lúc không.
 
-- HEAD Knowledge main 1b5aab9; Astro master 036676f; PHP master 2413dbf; Actions main 275f1a1.
-- Đã mở rộng script kiểm kê WordPress Pages và ESC local trong Actions ở commit a2eefff, sửa lỗi regex ở c84d950.
-- GitHub Actions read-only run [43544215923](https://github.com/ngocnhanvo/marineaqua-actions/actions/runs/43544215923) SUCCESS; writes=0; 19 published Pages, 2 có ESC shortcode (trang-chu, lien-he); 5 Product sources home_04–home_08 hỗ trợ can_add=true; ProductCategory/Page chưa chứng minh được do ticket quyền Page và 403 editor_table_denied.
-- Các Page gio-hang, thanh-toan, dat-hang-thanh-cong, tai-khoan hiện content rỗng và chưa có native ESC Table; cần migration nhãn có kiểm soát.
-- Năm trang thông tin có nội dung trong WordPress Editor, cần test thực tế Visual Builder; không mặc định là lỗi chỉ vì thiếu shortcode.
-- home_03 có bảng WordPress nhưng chưa xuất hiện trong shortcode Page trang-chu hiện tại, cần kiểm tra trước khi thay đổi.
-- Đã lưu [checkpoint mới](https://github.com/ngocnhanvo/marineaqua-actions/blob/main/docs/visual-builder-sitewide-audit-checkpoint.md) ở commit 275f1a1 với các bước QA, migration, source integrity tiếp theo. Không có WordPress write hay deploy mới trong phiên này.
+Cách sửa: giữ trước tỷ lệ ảnh theo kích thước thật từ WordPress, không đổi hình, không cắt banner. [Log kiểm thử](https://github.com/ngocnhanvo/marineaqua-actions/actions/runs/51890547092).
+
+Mình mới kiểm tra, chưa thay đổi frontend.
 
 Chế độ code: auto-build
 Cổng ghi source: bypass
-Trạng thái: PARTIAL — chưa hoàn tất
+Trạng thái: DONE — điều tra, chưa triển khai sửa.
