@@ -19,3 +19,16 @@ Mình mới kiểm tra, chưa thay đổi frontend.
 Chế độ code: auto-build
 Cổng ghi source: bypass
 Trạng thái: DONE — điều tra, chưa triển khai sửa.
+
+## Kiểm chứng WordPress (10:35 ICT)
+
+Read-only native TablePress editor and REST API exact table `home_00` both PASS run 51891092436/job/160432460758. Four saved img HTML values explicitly declare both dimensions: desktop 1536×717, 1440×672, 1440×672; mobile 1086×1448 (Red-Sea_-Ran-San-Ho-Song-Dong.png). Same raw dimensions rendered in Astro. No save or source modification other than read-only Actions QA.
+
+Có đầy đủ ông nhé. Mình đã kiểm tra trực tiếp trong [ESC Table `home_00`](https://admin.marine-aqua.vn/wp-admin/admin.php?page=tablepress&action=edit&table_id=home_00) và đối chiếu REST API WordPress. Cả 4 ảnh đều có khai báo `width` và `height`:
+
+- Desktop 1: 1536 × 717
+- Desktop 2: 1440 × 672
+- Desktop 3: 1440 × 672
+- **Mobile: 1086 × 1448**
+
+Astro cũng đã nhận đúng hai giá trị này. Vậy nên **không cần sửa WordPress**, chỉ cần sửa CSS Astro đang ghi đè tỷ lệ ảnh. [Log xác minh](https://github.com/ngocnhanvo/marineaqua-actions/actions/runs/51891092436).
