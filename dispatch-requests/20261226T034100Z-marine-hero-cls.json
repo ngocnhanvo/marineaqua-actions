@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "marine-aqua.vn"
+  },
+  "source_sha": "3bade037fe76710a4c27a3e5ebbf8ac0a9db60bb",
+  "reason": "Publish scoped mobile Hero CLS fix; preflight 51891681391 PASS",
+  "request_id": "20261226T034100Z-marine-hero-cls"
+}
