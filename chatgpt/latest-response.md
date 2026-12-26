@@ -1,34 +1,17 @@
-# Marine Aqua — Kiểm tra CLS Hero mobile
+# Marine Aqua — Mobile hero CLS resolved
 
-- 2026-12-26 10:31 ICT. Project marine-aqua.vn. Astro source edac2eb4d1e4bd4cff5447d562ff72a8782687c4, Knowledge 5a253bb934c4d5a7a5d46e4623e2163a8f85f4c1.
-- Read-only browser diagnostic run 51890547092/job/160430731518, 8 independent cold context runs HTTP 200. Mobile normal twice, mobile slow 390/360, font delayed, font blocked, desktop slow all CLS 0. On mobile delayed hero image 1800ms, CLS 0.54092, copy y=87→607 (520px shift), image height=0→520px, parent=346→866px, natural size 389x519. Font already loaded at 1336ms, shift 2763ms as hero image available; not font in this reproduction.
-- Source src/styles/marine-aqua-approved.css lines 733–739 mobile img override height:auto; max-height:none; aspect-ratio:auto overrides dimensions reserved by image width/height attributes in src/astro/tablepress/Home_00.astro. Need preserve per-CMS-image intrinsic ratio, verify correct bbox before decode, preserve source responsive picture and full image, no forced crop. No Astro/PHP/CMS changes. Diagnosis only; no production release.
+- Verified 2026-12-26 10:46 ICT; project marine-aqua.vn; exact Astro production `3bade037fe76710a4c27a3e5ebbf8ac0a9db60bb`. One CSS file only: remove both mobile `.marine-hero-media img` aspect-ratio overrides (2.05/1 and auto), retaining intrinsic HTML attr dimensions, no fixed height or crop; WordPress and PHP untouched.
+- Diagnostic 51890547092: delayed source image 1.8s CLS 0.54092, image height 0→520px, copy y 87→607. Native TablePress + REST 51891092436 confirmed 4/4 raw HTML width/height; mobile 1086×1448. Pre-release local stylesheet simulation 51891681391 PASS: CLS 0 at 360/390/430, desktop 0. Actual build 51891901982/job160435045250 terminal success. Live QA 51892223885/job160436088954 exact SHA verified; cold browser 3s image delay, three mobile sizes 0, img height stable 480/520/573px, copy y stable 567/607/660; desktop 0.00169 minor header shift, hero unchanged, no overflow. Previous live QA failed only Fetch ok property assertion before browser; test-only fix, no extra production build. No CMS changes. 
 
-Tìm ra nguyên nhân rồi ông. **Lỗi CLS do ảnh banner mobile tải chậm, không phải do font.**
+Xong rồi ông, đã sửa và phát hành lên Marine Aqua.
 
-Mình đo 8 lượt trên production:
-- Tải bình thường, mạng chậm, thử trì hoãn font: CLS = **0**.
-- Khi cố tình làm ảnh banner chậm 1,8 giây: CLS = **0,541**. Đúng khối `marine-hero-copy` trong ảnh ông gửi bị đẩy xuống **520px**.
+| Kiểm thử production | CLS |
+|---|---:|
+| Mobile 360px, 390px, 430px (ảnh chậm 3 giây) | **0** |
+| Desktop 1366px | 0,0017 |
 
-CSS đang đặt `aspect-ratio: auto`, làm trình duyệt không giữ sẵn chiều cao ảnh trước khi tải xong. Đó là lý do lỗi lúc có lúc không.
+Trước khi sửa, ở mobile 390px khối chữ nhảy xuống 520px, CLS 0,541. Bây giờ ảnh giữ sẵn đúng tỷ lệ **1086:1448** từ ESC Table, không còn nhảy, không cắt ảnh và không sửa dữ liệu WordPress.
 
-Cách sửa: giữ trước tỷ lệ ảnh theo kích thước thật từ WordPress, không đổi hình, không cắt banner. [Log kiểm thử](https://github.com/ngocnhanvo/marineaqua-actions/actions/runs/51890547092).
+[Kiểm thử production](https://github.com/ngocnhanvo/marineaqua-actions/actions/runs/51892223885)
 
-Mình mới kiểm tra, chưa thay đổi frontend.
-
-Chế độ code: auto-build
-Cổng ghi source: bypass
-Trạng thái: DONE — điều tra, chưa triển khai sửa.
-
-## Kiểm chứng WordPress (10:35 ICT)
-
-Read-only native TablePress editor and REST API exact table `home_00` both PASS run 51891092436/job/160432460758. Four saved img HTML values explicitly declare both dimensions: desktop 1536×717, 1440×672, 1440×672; mobile 1086×1448 (Red-Sea_-Ran-San-Ho-Song-Dong.png). Same raw dimensions rendered in Astro. No save or source modification other than read-only Actions QA.
-
-Có đầy đủ ông nhé. Mình đã kiểm tra trực tiếp trong [ESC Table `home_00`](https://admin.marine-aqua.vn/wp-admin/admin.php?page=tablepress&action=edit&table_id=home_00) và đối chiếu REST API WordPress. Cả 4 ảnh đều có khai báo `width` và `height`:
-
-- Desktop 1: 1536 × 717
-- Desktop 2: 1440 × 672
-- Desktop 3: 1440 × 672
-- **Mobile: 1086 × 1448**
-
-Astro cũng đã nhận đúng hai giá trị này. Vậy nên **không cần sửa WordPress**, chỉ cần sửa CSS Astro đang ghi đè tỷ lệ ảnh. [Log xác minh](https://github.com/ngocnhanvo/marineaqua-actions/actions/runs/51891092436).
+Chế độ code: auto-build · Cổng ghi source: bypass · Trạng thái: DONE.
